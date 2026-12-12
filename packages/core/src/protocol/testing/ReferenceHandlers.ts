@@ -25,7 +25,7 @@ import { ThreadAction, ThreadActionResult } from "../ThreadList.ts"
 import * as ThreadMeta from "../ThreadMeta.ts"
 import type * as ThreadState from "../ThreadState.ts"
 import { ContractHarness, ContractRpcs } from "./ContractHarness.ts"
-import { ReferenceBackend } from "./ReferenceBackend.ts"
+import { ReferenceBackend, type Options as ReferenceOptions } from "./ReferenceBackend.ts"
 import * as ReferenceThread from "./ReferenceThread.ts"
 
 const serverInfo = (ghostBranching: GhostBranching): ServerInfo => ({
@@ -335,7 +335,7 @@ export const handlers = ContractRpcs.toLayer(
   })
 )
 
-export const harness = (ghostBranching: GhostBranching) =>
+export const harness = (ghostBranching: GhostBranching, options: ReferenceOptions = {}) =>
   Layer.effect(
     ContractHarness,
     Effect.gen(function* () {
@@ -356,7 +356,8 @@ export const harness = (ghostBranching: GhostBranching) =>
           openRequest: (threadId, body) => asAgent(threadId, ReferenceThread.openRequest(body)),
           supersede: (threadId, messageIds) => asAgent(threadId, ReferenceThread.retractWithinTurn(messageIds))
         },
-        restart: backend.restart
+        restart: backend.restart,
+        reconnect: Effect.succeed(client)
       })
     })
-  ).pipe(Layer.provide(handlers), Layer.provideMerge(ReferenceBackend.layer(ghostBranching)))
+  ).pipe(Layer.provide(handlers), Layer.provideMerge(ReferenceBackend.layer(ghostBranching, options)))

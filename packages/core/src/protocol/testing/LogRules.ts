@@ -186,6 +186,11 @@ export const check = (log: ReadonlyArray<ThreadEvent>): ReadonlyArray<Violation>
       ).violations
   })
 
+export const seqOrder = (log: ReadonlyArray<ThreadEvent>): ReadonlyArray<Violation> =>
+  Array.zip(log, log.slice(1)).flatMap(([earlier, later]) =>
+    unless(later.seq > earlier.seq, "S2", later, `seq ${later.seq} does not follow ${earlier.seq}`)
+  )
+
 const openedIn = (log: ReadonlyArray<ThreadEvent>): ReadonlyArray<RequestId> =>
   log.flatMap((event) =>
     ThreadEventBody.matchOrElse(event.body, { RequestOpened: ({ request }) => [request.id] }, () => [])

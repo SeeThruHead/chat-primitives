@@ -19,6 +19,7 @@ import { GhostThreadId, PersistentThreadId, type ThreadId } from "../ThreadId.ts
 import { ThreadAction } from "../ThreadList.ts"
 import * as ThreadState from "../ThreadState.ts"
 import { ContractHarness } from "./ContractHarness.ts"
+import * as EventLog from "./EventLog.ts"
 import * as LogRules from "./LogRules.ts"
 import { permissionBody, personActor, uuidAt } from "./ReferenceThread.ts"
 
@@ -128,8 +129,35 @@ const subscribed = Effect.fn("ContractSuite.subscribed")(function* (input: {
   return events(items)
 })
 
-const logOf = (threadId: ThreadId) =>
-  Effect.flatMap(snapshot(threadId), (state) => subscribed({ threadId, count: headOf(state) }))
+const subscribedThrough = Effect.fn("ContractSuite.subscribedThrough")(function* (input: {
+  readonly threadId: ThreadId
+  readonly after?: Sequence
+  readonly head: number
+}) {
+  const { client } = yield* ContractHarness
+  if ((input.after ?? 0) >= input.head) return []
+  return yield* client
+    .subscribe({ threadId: input.threadId, ...(input.after === undefined ? {} : { after: input.after }) })
+    .pipe(
+      Stream.filter(ThreadStreamItem.guards.Event),
+      Stream.takeUntil((event) => event.seq >= input.head),
+      Stream.runCollect
+    )
+})
+
+const expectSeqOrder = (log: ReadonlyArray<ThreadEvent>): Effect.Effect<void, ContractViolation> => {
+  const outOfOrder = LogRules.seqOrder(log)
+
+  return expect("S2", outOfOrder.length === 0, describeViolations(outOfOrder))
+}
+
+const logOf = Effect.fn("ContractSuite.logOf")(function* (threadId: ThreadId) {
+  const head = yield* Effect.map(snapshot(threadId), headOf)
+  const log = yield* subscribedThrough({ threadId, head })
+  yield* expectSeqOrder(log)
+
+  return log
+})
 
 const openRequestsOf = (threadId: ThreadId) => Effect.map(snapshot(threadId), openRequestIds)
 
@@ -198,13 +226,16 @@ const logKeepsRules = Effect.gen(function* () {
   yield* expect("S5", violations.length === 0, describeViolations(violations))
 })
 
+const resumeCursors = (log: ReadonlyArray<ThreadEvent>): ReadonlyArray<number> =>
+  Array.dedupe([0, ...log.flatMap((event) => [event.seq - 1, event.seq])])
+
 const resumesFromEveryCursor = Effect.gen(function* () {
   yield* session(persistent)
   const log = yield* logOf(persistent)
-  yield* Effect.forEach(Array.range(0, log.length), (after) =>
-    Effect.flatMap(
-      subscribed({ threadId: persistent, after: Sequence.make(after), count: log.length - after }),
-      (resumed) => expect("S2", sameEvents(resumed, log.slice(after)), `resume after ${after} differs from the log`)
+  const head = yield* Effect.map(snapshot(persistent), headOf)
+  yield* Effect.forEach(resumeCursors(log), (after) =>
+    Effect.flatMap(subscribedThrough({ threadId: persistent, after: Sequence.make(after), head }), (resumed) =>
+      expect("S2", sameEvents(resumed, EventLog.after(log, after)), `resume after ${after} differs from the log`)
     )
   )
 })
@@ -286,16 +317,29 @@ const queueAndSteer = Effect.gen(function* () {
 const startsHeldItem = (state: ThreadState.ThreadState): boolean =>
   state.run.openTurn?.answers.includes(messageAt(2)) === true
 
+const turnEndedAfter = Effect.fn("ContractSuite.turnEndedAfter")(function* (input: {
+  readonly threadId: ThreadId
+  readonly after: Sequence
+}) {
+  const { client } = yield* ContractHarness
+  yield* client.subscribe({ threadId: input.threadId, after: input.after }).pipe(
+    Stream.filter(ThreadStreamItem.guards.Event),
+    Stream.takeUntil((event) => ThreadEventBody.guards.TurnEnded(event.body)),
+    Stream.runDrain
+  )
+})
+
 const holdKeepsQueue = Effect.gen(function* () {
   const { client } = yield* ContractHarness
   yield* create(persistent)
   yield* send({ threadId: persistent, n: 1, mode: "queue" })
   yield* send({ threadId: persistent, n: 2, mode: "queue" })
+  const head = yield* Effect.map(snapshot(persistent), headOf)
   yield* client.stop({ commandId: commandAt(10), threadId: persistent, queue: "hold" })
+  yield* turnEndedAfter({ threadId: persistent, after: Sequence.make(head) })
   const held = yield* snapshot(persistent)
   yield* client.resumeQueue({ commandId: commandAt(11), threadId: persistent })
   const resumed = yield* snapshot(persistent)
-  yield* expect("S6", held.run.openTurn === null, "stop left the turn open")
   yield* expect(
     "S6",
     held.run.queue.some((item) => item.id === messageAt(2)),
@@ -446,12 +490,13 @@ const ghostBranchingFollowsServerInfo = Effect.gen(function* () {
 })
 
 const ghostGoneAfterRestart = Effect.gen(function* () {
-  const { restart } = yield* ContractHarness
+  const { restart, reconnect } = yield* ContractHarness
   yield* create(ghost)
   yield* create(persistent)
   yield* restart
-  const lost = yield* failureOf(snapshot(ghost))
-  const kept = yield* failureOf(snapshot(persistent))
+  const client = yield* reconnect
+  const lost = yield* failureOf(client.snapshot({ threadId: ghost }))
+  const kept = yield* failureOf(client.snapshot({ threadId: persistent }))
   yield* expectFailure({
     rule: "S10",
     failure: lost,

@@ -1,30 +1,60 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Array, Effect, Layer, Option, Schema } from "effect"
 import { identity } from "effect/Function"
+import { type RpcClientError, RpcTest } from "effect/rpc"
 import * as Conversation from "./Conversation.ts"
 import * as Run from "./Run.ts"
 import type { GhostBranching } from "./ServerInfo.ts"
 import type * as ThreadState from "./ThreadState.ts"
 import * as Usage from "./Usage.ts"
 import {
+  type ContractClient,
   ContractHarness,
+  ContractRpcs,
   ContractSuite,
+  EventLog,
+  type Harness,
   ReferenceBackend,
+  type ReferenceBackendOptions,
   ReferenceHandlers,
   ReferenceThread
 } from "./testing/index.ts"
 
 const ghostModes: ReadonlyArray<GhostBranching> = ["refused", "full"]
 
+const servedLogs: ReadonlyArray<{ readonly label: string; readonly options: ReferenceBackendOptions }> = [
+  { label: "full log", options: {} },
+  { label: "previews compacted", options: { servedLog: EventLog.compact } }
+]
+
 Array.forEach(ghostModes, (ghostBranching) =>
-  describe(`reference backend, ghost branching ${ghostBranching}`, () => {
-    Array.forEach(ContractSuite.checks, (check) =>
-      it.effect(`${check.rule}: ${check.name}`, () =>
-        check.run.pipe(Effect.provide(ReferenceHandlers.harness(ghostBranching)))
+  Array.forEach(servedLogs, ({ label, options }) =>
+    describe(`reference backend, ghost branching ${ghostBranching}, ${label}`, () => {
+      Array.forEach(ContractSuite.checks, (check) =>
+        it.effect(`${check.rule}: ${check.name}`, () =>
+          check.run.pipe(Effect.provide(ReferenceHandlers.harness(ghostBranching, options)))
+        )
       )
-    )
-  })
+    })
+  )
 )
+
+const overFallibleTransport = Layer.effect(
+  ContractHarness,
+  Effect.gen(function* () {
+    const reference = yield* ContractHarness
+    const client: ContractClient<RpcClientError.RpcClientError> = yield* RpcTest.makeClient(ContractRpcs)
+    const harness: Harness<RpcClientError.RpcClientError> = { ...reference, client, reconnect: Effect.succeed(client) }
+
+    return ContractHarness.of(harness)
+  })
+).pipe(Layer.provide(Layer.provideMerge(ReferenceHandlers.handlers, ReferenceHandlers.harness("refused"))))
+
+describe("a harness whose transport can fail", () => {
+  Array.forEach(ContractSuite.checks, (check) =>
+    it.effect(`${check.rule}: ${check.name}`, () => check.run.pipe(Effect.provide(overFallibleTransport)))
+  )
+})
 
 const checkNamed = (name: string) =>
   Option.getOrThrow(Array.findFirst(ContractSuite.checks, (check) => check.name === name))
@@ -96,6 +126,30 @@ const retractsAnyMessage = Layer.effect(
   })
 ).pipe(Layer.provide(ReferenceHandlers.harness("refused")))
 
+const repeatsEverySeq = ReferenceHandlers.harness("refused", {
+  servedLog: (stored) => stored.flatMap((event) => [event, event])
+})
+
+const stopIgnoresHold = Layer.effect(
+  ContractHarness,
+  Effect.gen(function* () {
+    const harness = yield* ContractHarness
+
+    return ContractHarness.of({
+      ...harness,
+      client: {
+        ...harness.client,
+        stop: (payload, options) => harness.client.stop({ ...payload, queue: "continue" }, options)
+      }
+    })
+  })
+).pipe(Layer.provide(ReferenceHandlers.harness("refused")))
+
+const restartKeepsGhosts = Layer.effect(
+  ContractHarness,
+  Effect.map(ContractHarness, (harness) => ContractHarness.of({ ...harness, restart: Effect.void }))
+).pipe(Layer.provide(ReferenceHandlers.harness("refused")))
+
 const isViolationOf = (rule: string) => (error: unknown) =>
   Schema.is(ContractSuite.ContractViolation)(error) && error.rule === rule
 
@@ -117,6 +171,46 @@ describe("the contract suite catches a broken backend", () => {
         backend: retractsAnyMessage
       })
       assert.isTrue(isViolationOf("S9")(error))
+    })
+  )
+
+  it.effect("a log that repeats a seq", () =>
+    Effect.gen(function* () {
+      const error = yield* violationOf({
+        name: "the log keeps the turn, queue and retraction rules",
+        backend: repeatsEverySeq
+      })
+      assert.isTrue(isViolationOf("S2")(error))
+    })
+  )
+
+  it.effect("a resume that repeats a seq", () =>
+    Effect.gen(function* () {
+      const error = yield* violationOf({
+        name: "subscribe resumes exactly from every cursor",
+        backend: repeatsEverySeq
+      })
+      assert.isTrue(isViolationOf("S2")(error))
+    })
+  )
+
+  it.effect("a stop with hold that starts the queue anyway", () =>
+    Effect.gen(function* () {
+      const error = yield* violationOf({
+        name: "stop with hold keeps the queue until resumeQueue",
+        backend: stopIgnoresHold
+      })
+      assert.isTrue(isViolationOf("S6")(error))
+    })
+  )
+
+  it.effect("a ghost thread that survives a restart", () =>
+    Effect.gen(function* () {
+      const error = yield* violationOf({
+        name: "a ghost thread is gone after a restart",
+        backend: restartKeepsGhosts
+      })
+      assert.isTrue(isViolationOf("S10")(error))
     })
   )
 })

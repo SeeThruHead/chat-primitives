@@ -30,6 +30,41 @@ Both packages are on the Gitea npm registry. Route the scope there with one line
 bun add effect@4.2.1 @chat-primitives/core @chat-primitives/highlight
 ```
 
+## Proving a backend speaks the protocol
+
+`ContractSuite.checks` is a list of checks (rules S1 to S10 of the v2 protocol). Each check is an
+Effect that needs a `ContractHarness` and fails with a `ContractViolation` naming the rule it broke.
+A backend provides the harness and runs every check:
+
+```ts
+import { ContractHarness, ContractSuite, type Harness } from "@chat-primitives/core/protocol/testing"
+import { Effect } from "effect"
+import type { RpcClientError } from "effect/rpc"
+
+const harness: Harness<RpcClientError.RpcClientError> = { client, agent, restart, reconnect }
+
+const run = (check: ContractSuite.Check) => check.run.pipe(Effect.provideService(ContractHarness, harness))
+```
+
+- `client`: an `RpcClient` for `ContractRpcs` over your real transport.
+- `agent`: drives your agent (`streamPreview`, `finishTurn`, `openRequest`, `supersede`).
+- `restart`: restarts your server, which drops its ghost threads.
+- `reconnect`: waits for the restarted server and returns the client to use from then on.
+- `Harness<TransportError>` takes the error type of your client's transport: `never` by default, as an
+  in-process `RpcTest` client has, or `RpcClientError` for a client from `RpcClient.make` over a real
+  protocol. Either fits `ContractHarness` without a cast.
+- `restart` then `reconnect`: the ghost thread check calls `restart`, then `reconnect`, and reads both
+  threads through the client `reconnect` returned. Return the same client when it reconnects on its
+  own, or a fresh one when the old connection dies with the server.
+- `seq` may have gaps, for example where preview rows were compacted at the end of a turn. The suite
+  reads a log up to the snapshot's `cursor` and requires only that `seq` strictly increases.
+- Stop with `queue: "hold"` may end the turn later than the `stop` call returns: the hold check waits
+  for the `TurnEnded` event on the thread's stream before it reads the snapshot.
+
+`ReferenceHandlers.harness(ghostBranching, { servedLog })` is the in-memory reference backend the
+suite is tested against. `servedLog` changes the log it serves (`EventLog.compact` serves it with
+previews compacted).
+
 ## Streaming markdown
 
 `MarkdownStream` takes `{ source, complete }` and is re-rendered as the source grows. It splits the

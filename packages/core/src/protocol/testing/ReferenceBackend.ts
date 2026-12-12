@@ -1,4 +1,5 @@
 import { Context, Effect, Layer, Option, PubSub, Record, SynchronizedRef } from "effect"
+import { identity } from "effect/Function"
 import type { CommandId } from "../Ids.ts"
 import { ThreadExists, ThreadNotFound } from "../ProtocolError.ts"
 import type { GhostBranching } from "../ServerInfo.ts"
@@ -29,6 +30,10 @@ export type Creation = {
   readonly decision: Decision
 }
 
+export type Options = {
+  readonly servedLog?: (stored: ReadonlyArray<ThreadEvent>) => ReadonlyArray<ThreadEvent>
+}
+
 const unborn = (threadId: ThreadId): Stored => ({ log: [], state: ThreadState.empty(threadId) })
 
 const doneBefore = (store: Store, origin: Origin): Option.Option<Draft> =>
@@ -56,7 +61,11 @@ export class ReferenceBackend extends Context.Service<
     readonly restart: Effect.Effect<void>
   }
 >()("chat-primitives/protocol/testing/ReferenceBackend") {
-  static readonly make = Effect.fn("ReferenceBackend.make")(function* (ghostBranching: GhostBranching) {
+  static readonly make = Effect.fn("ReferenceBackend.make")(function* (
+    ghostBranching: GhostBranching,
+    options: Options = {}
+  ) {
+    const servedLog = options.servedLog ?? identity
     const store = yield* SynchronizedRef.make<Store>({ threads: {}, done: {} })
     const events = yield* PubSub.unbounded<ThreadEvent>()
 
@@ -95,7 +104,8 @@ export class ReferenceBackend extends Context.Service<
         SynchronizedRef.get(store).pipe(
           Effect.flatMap((current) =>
             Effect.fromOption(Record.get(current.threads, threadId), () => new ThreadNotFound({ threadId }))
-          )
+          ),
+          Effect.map((stored) => ({ ...stored, log: servedLog(stored.log) }))
         ),
       create: (creation) =>
         SynchronizedRef.modifyEffect(store, (current) =>
@@ -112,6 +122,6 @@ export class ReferenceBackend extends Context.Service<
     })
   })
 
-  static readonly layer = (ghostBranching: GhostBranching) =>
-    Layer.effect(ReferenceBackend, ReferenceBackend.make(ghostBranching))
+  static readonly layer = (ghostBranching: GhostBranching, options: Options = {}) =>
+    Layer.effect(ReferenceBackend, ReferenceBackend.make(ghostBranching, options))
 }

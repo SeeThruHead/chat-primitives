@@ -35,7 +35,7 @@
     },
     "packages/core": {
       "name": "@chat-primitives/core",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "devDependencies": {
         "@chat-primitives/lint": "workspace:*",
         "@effect/tsgo": "0.77.1",
@@ -55,7 +55,7 @@
     },
     "packages/highlight": {
       "name": "@chat-primitives/highlight",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "dependencies": {
         "@lezer/common": "1.5.7",
         "@lezer/highlight": "1.2.5",
