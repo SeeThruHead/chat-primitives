@@ -19,3 +19,5 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Format, lint, typecheck and test every project
         run: heavy bun run check
+      - name: Every exported subpath imports from the packed tarballs
+        run: heavy bun run check:packages

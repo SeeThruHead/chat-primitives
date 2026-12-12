@@ -3,14 +3,51 @@
   "version": "0.1.0",
   "description": "The smallest composable chat UI primitives on Effect UI.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://gitea.sthloc.vip/sth/chat-primitives.git",
+    "directory": "packages/chat-primitives"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts"
+  ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
-    "./protocol": "./src/protocol/index.ts",
-    "./protocol/testing": "./src/protocol/testing/index.ts",
-    "./ui": "./src/ui/index.ts",
-    "./ui/testing": "./src/ui/testing/index.ts"
+    ".": {
+      "bun": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./protocol": {
+      "bun": "./src/protocol/index.ts",
+      "types": "./dist/protocol/index.d.ts",
+      "default": "./dist/protocol/index.js"
+    },
+    "./protocol/testing": {
+      "bun": "./src/protocol/testing/index.ts",
+      "types": "./dist/protocol/testing/index.d.ts",
+      "default": "./dist/protocol/testing/index.js"
+    },
+    "./ui": {
+      "bun": "./src/ui/index.ts",
+      "types": "./dist/ui/index.d.ts",
+      "default": "./dist/ui/index.js"
+    },
+    "./ui/testing": {
+      "bun": "./src/ui/testing/index.ts",
+      "types": "./dist/ui/testing/index.d.ts",
+      "default": "./dist/ui/testing/index.js"
+    }
+  },
+  "publishConfig": {
+    "registry": "https://gitea.sthloc.vip/api/packages/sth/npm/"
   },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepublishOnly": "bun run build",
     "typecheck": "effect-tsgo tsc -p tsconfig.json",
     "lint": "effect-tsgo --tsrs-lint oxlint -c ../lint/oxlintrc.json .",
     "format": "oxfmt --check",
@@ -19,19 +56,20 @@
     "check": "bun run format && bun run lint && bun run typecheck && bun run test:coverage",
     "test:coverage": "bun --bun vitest run --coverage"
   },
-  "dependencies": {
-    "effect": "4.2.1"
-  },
   "devDependencies": {
     "@chat-primitives/lint": "workspace:*",
     "@effect/tsgo": "0.77.1",
     "@effect/vitest": "4.2.1",
     "@types/bun": "1.4.5",
     "@vitest/coverage-istanbul": "5.1.2",
+    "effect": "4.2.1",
     "happy-dom": "21.0.4",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
+  },
+  "peerDependencies": {
+    "effect": "~4.2.1"
   }
 }

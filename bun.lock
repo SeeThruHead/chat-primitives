@@ -36,20 +36,21 @@
     "packages/chat-primitives": {
       "name": "chat-primitives",
       "version": "0.1.0",
-      "dependencies": {
-        "effect": "4.2.1",
-      },
       "devDependencies": {
         "@chat-primitives/lint": "workspace:*",
         "@effect/tsgo": "0.77.1",
         "@effect/vitest": "4.2.1",
         "@types/bun": "1.4.5",
         "@vitest/coverage-istanbul": "5.1.2",
+        "effect": "4.2.1",
         "happy-dom": "21.0.4",
         "oxfmt": "0.82.0",
         "oxlint": "1.97.0",
         "typescript": "7.0.2",
         "vitest": "5.1.2",
+      },
+      "peerDependencies": {
+        "effect": "~4.2.1",
       },
     },
     "packages/highlight": {
@@ -61,8 +62,6 @@
         "@lezer/javascript": "1.5.8",
         "@lezer/json": "1.0.3",
         "@lezer/python": "1.1.22",
-        "chat-primitives": "workspace:*",
-        "effect": "4.2.1",
       },
       "devDependencies": {
         "@chat-primitives/lint": "workspace:*",
@@ -70,11 +69,17 @@
         "@effect/vitest": "4.2.1",
         "@types/bun": "1.4.5",
         "@vitest/coverage-istanbul": "5.1.2",
+        "chat-primitives": "workspace:*",
+        "effect": "4.2.1",
         "happy-dom": "21.0.4",
         "oxfmt": "0.82.0",
         "oxlint": "1.97.0",
         "typescript": "7.0.2",
         "vitest": "5.1.2",
+      },
+      "peerDependencies": {
+        "chat-primitives": "workspace:^",
+        "effect": "~4.2.1",
       },
     },
     "packages/lint": {

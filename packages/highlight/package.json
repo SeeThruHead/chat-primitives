@@ -3,12 +3,36 @@
   "version": "0.1.0",
   "description": "Code highlighting for chat-primitives, backed by Lezer grammars.",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://gitea.sthloc.vip/sth/chat-primitives.git",
+    "directory": "packages/highlight"
+  },
+  "files": [
+    "dist",
+    "src",
+    "!src/**/*.test.ts"
+  ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts",
-    "./testing": "./src/testing/index.ts"
+    ".": {
+      "bun": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./testing": {
+      "bun": "./src/testing/index.ts",
+      "types": "./dist/testing/index.d.ts",
+      "default": "./dist/testing/index.js"
+    }
+  },
+  "publishConfig": {
+    "registry": "https://gitea.sthloc.vip/api/packages/sth/npm/"
   },
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "prepublishOnly": "bun run build",
     "typecheck": "effect-tsgo tsc -p tsconfig.json",
     "lint": "effect-tsgo --tsrs-lint oxlint -c ../lint/oxlintrc.json .",
     "format": "oxfmt --check",
@@ -22,9 +46,7 @@
     "@lezer/highlight": "1.2.5",
     "@lezer/javascript": "1.5.8",
     "@lezer/json": "1.0.3",
-    "@lezer/python": "1.1.22",
-    "chat-primitives": "workspace:*",
-    "effect": "4.2.1"
+    "@lezer/python": "1.1.22"
   },
   "devDependencies": {
     "@chat-primitives/lint": "workspace:*",
@@ -32,10 +54,16 @@
     "@effect/vitest": "4.2.1",
     "@types/bun": "1.4.5",
     "@vitest/coverage-istanbul": "5.1.2",
+    "chat-primitives": "workspace:*",
+    "effect": "4.2.1",
     "happy-dom": "21.0.4",
     "oxfmt": "0.82.0",
     "oxlint": "1.97.0",
     "typescript": "7.0.2",
     "vitest": "5.1.2"
+  },
+  "peerDependencies": {
+    "chat-primitives": "workspace:^",
+    "effect": "~4.2.1"
   }
 }

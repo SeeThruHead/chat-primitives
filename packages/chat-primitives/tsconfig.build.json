@@ -1,0 +1,14 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": true,
+    "rewriteRelativeImportExtensions": true,
+    "customConditions": [],
+    "rootDir": "src",
+    "outDir": "dist",
+    "plugins": []
+  },
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
+}

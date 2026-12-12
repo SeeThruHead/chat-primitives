@@ -6,6 +6,7 @@ Run everything through package scripts or moon, never a tool binary directly.
 
 - `bun run check` runs `moon run :check` (format, lint, typecheck, tests with 100% coverage) for every project.
 - In one package: `bun run --cwd packages/chat-primitives check`, or `typecheck`, `lint`, `test`, `format:fix`.
+- `bun run check:packages` builds both packages, packs them, installs the tarballs into a scratch consumer under `~/tmp` (or `$RUNNER_TEMP`) and imports every exported subpath from `dist` with Node.
 - `bun run workbench` starts the DevTools workbench (`apps/workbench`), which loads the `Case`s re-exported from `apps/workbench/src/cases.ts`.
 
 ## Layout
@@ -20,6 +21,12 @@ Run everything through package scripts or moon, never a tool binary directly.
 
 - Gitea `sth/chat-primitives` is the only place to push. CI runs there.
 - GitHub `SeeThruHead/chat-primitives` is a public projection synced from Gitea. Never push to it: anything pushed there is overwritten. It is in the daily secret scan, and a finding takes the mirror down, so never commit a secret.
+
+## Releasing
+
+- `chat-primitives` and `@chat-primitives/highlight` publish to the Gitea npm registry (`https://gitea.sthloc.vip/api/packages/sth/npm/`) and always share one version.
+- Each export has a `bun` condition pointing at `src` (workspace use, no build step) and `types`/`default` conditions pointing at `dist`. `tsconfig.base.json` and the vitest and vite configs add the `bun` condition so the workspace resolves `src`.
+- To release: bump `version` in both package.json files on main, then push a tag `v<version>`. `.gitea/workflows/release.yml` checks the tag matches, runs `check` and `check:packages`, and publishes the tarballs with the `NPM_PUBLISH_TOKEN` Actions secret (OpenBao `operator/gitea/chat-primitives-publish-token`, scope `write:package`).
 
 ## Rules reviewers check
 
