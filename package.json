@@ -1,0 +1,34 @@
+{
+  "name": "chat-primitives-workspace",
+  "private": true,
+  "license": "MIT",
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "tools"
+  ],
+  "type": "module",
+  "scripts": {
+    "prepare": "lefthook install",
+    "moon": "moon",
+    "check": "moon run :check --concurrency 1",
+    "check:affected": "moon run :check --affected --concurrency 1",
+    "format:staged": "oxfmt --no-error-on-unmatched-pattern",
+    "lint:staged": "effect-tsgo oxlint -c packages/lint/oxlintrc.staged.json",
+    "workbench": "bun run --cwd apps/workbench dev"
+  },
+  "devDependencies": {
+    "@effect/tsgo": "0.77.1",
+    "@moonrepo/cli": "2.6.4",
+    "effect": "4.2.1",
+    "lefthook": "2.3.2",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "typescript": "7.0.2"
+  },
+  "overrides": {
+    "@effect/ui-devtools": "4.2.1",
+    "@effect/vitest": "4.2.1",
+    "effect": "4.2.1"
+  }
+}

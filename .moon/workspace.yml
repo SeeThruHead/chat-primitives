@@ -1,0 +1,8 @@
+$schema: https://moonrepo.dev/schemas/workspace.json
+versionConstraint: "=2.6.4"
+projects:
+  - apps/*
+  - packages/*
+  - tools
+vcs:
+  defaultBranch: main

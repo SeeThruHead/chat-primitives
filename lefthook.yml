@@ -1,0 +1,37 @@
+pre-commit:
+  piped: true
+  commands:
+    install:
+      priority: 1
+      run: bun install --frozen-lockfile --silent
+    format:
+      priority: 2
+      glob: "*.{ts,tsx,js,json,yml,yaml,css}"
+      exclude:
+        - "packages/lint/fixtures/**"
+      run: bun run --silent format:staged {staged_files}
+      stage_fixed: true
+    lint:
+      priority: 3
+      glob: "*.{ts,tsx}"
+      exclude:
+        - "packages/lint/fixtures/**"
+      run: bun run --silent lint:staged {staged_files}
+    typecheck:
+      priority: 4
+      run: bun run moon run :typecheck
+
+commit-msg:
+  commands:
+    attribution:
+      run: bun tools/attribution-hook.ts {1}
+
+pre-push:
+  piped: true
+  commands:
+    install:
+      priority: 1
+      run: bun install --frozen-lockfile --silent
+    check:
+      priority: 2
+      run: bun run check

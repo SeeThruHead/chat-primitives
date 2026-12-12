@@ -1,0 +1,10 @@
+{
+  "extends": ["./oxlintrc.json"],
+  "ignorePatterns": ["fixtures/**"],
+  "options": {
+    "typeAware": false
+  },
+  "rules": {
+    "import/default": "off"
+  }
+}

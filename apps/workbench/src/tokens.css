@@ -1,0 +1,43 @@
+body {
+  font-family: system-ui, sans-serif;
+  margin: 1.5rem;
+  color: #1f2328;
+}
+pre {
+  background: #f6f8fa;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  overflow-x: auto;
+}
+.tok-keyword {
+  color: #8250df;
+}
+.tok-string,
+.tok-regexp {
+  color: #0a3069;
+}
+.tok-number,
+.tok-literal {
+  color: #0550ae;
+}
+.tok-comment {
+  color: #6e7781;
+  font-style: italic;
+}
+.tok-function {
+  color: #953800;
+}
+.tok-type {
+  color: #116329;
+}
+.tok-property,
+.tok-variable {
+  color: #1f2328;
+}
+.tok-operator,
+.tok-punctuation {
+  color: #57606a;
+}
+.tok-meta {
+  color: #cf222e;
+}

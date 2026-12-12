@@ -1,0 +1,35 @@
+{
+  "name": "chat-primitives",
+  "version": "0.1.0",
+  "description": "The smallest composable chat UI primitives on Effect UI.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    "./ui": "./src/ui/index.ts",
+    "./ui/testing": "./src/ui/testing/index.ts"
+  },
+  "scripts": {
+    "typecheck": "effect-tsgo tsc -p tsconfig.json",
+    "lint": "effect-tsgo --tsrs-lint oxlint -c ../lint/oxlintrc.json .",
+    "format": "oxfmt --check",
+    "format:fix": "oxfmt",
+    "test": "bun --bun vitest run",
+    "check": "bun run format && bun run lint && bun run typecheck && bun run test:coverage",
+    "test:coverage": "bun --bun vitest run --coverage"
+  },
+  "dependencies": {
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "@chat-primitives/lint": "workspace:*",
+    "@effect/tsgo": "0.77.1",
+    "@effect/vitest": "4.2.1",
+    "@types/bun": "1.4.5",
+    "@vitest/coverage-istanbul": "5.1.2",
+    "happy-dom": "21.0.4",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "typescript": "7.0.2",
+    "vitest": "5.1.2"
+  }
+}

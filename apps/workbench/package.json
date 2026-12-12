@@ -1,0 +1,30 @@
+{
+  "name": "@chat-primitives/workbench",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "effect-tsgo tsc -p tsconfig.json",
+    "lint": "effect-tsgo --tsrs-lint oxlint -c ../../packages/lint/oxlintrc.json .",
+    "format": "oxfmt --check",
+    "format:fix": "oxfmt",
+    "check": "bun run format && bun run lint && bun run typecheck"
+  },
+  "dependencies": {
+    "@chat-primitives/highlight": "workspace:*",
+    "chat-primitives": "workspace:*",
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "@chat-primitives/lint": "workspace:*",
+    "@effect/platform-node": "4.2.1",
+    "@effect/tsgo": "0.77.1",
+    "@effect/ui-devtools": "4.2.1",
+    "@types/bun": "1.4.5",
+    "oxfmt": "0.82.0",
+    "oxlint": "1.97.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  }
+}
