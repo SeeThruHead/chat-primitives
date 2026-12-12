@@ -40,6 +40,16 @@
       "bun": "./src/ui/testing/index.ts",
       "types": "./dist/ui/testing/index.d.ts",
       "default": "./dist/ui/testing/index.js"
+    },
+    "./sync": {
+      "bun": "./src/sync/index.ts",
+      "types": "./dist/sync/index.d.ts",
+      "default": "./dist/sync/index.js"
+    },
+    "./sync/testing": {
+      "bun": "./src/sync/testing/index.ts",
+      "types": "./dist/sync/testing/index.d.ts",
+      "default": "./dist/sync/testing/index.js"
     }
   },
   "publishConfig": {
