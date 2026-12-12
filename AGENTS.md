@@ -16,6 +16,11 @@ Run everything through package scripts or moon, never a tool binary directly.
 - `apps/workbench`: Vite plus `@effect/ui-devtools`.
 - `tools`: the commit-msg hook that refuses AI attribution.
 
+## Where code lives
+
+- Gitea `sth/chat-primitives` is the only place to push. CI runs there.
+- GitHub `SeeThruHead/chat-primitives` is a public projection synced from Gitea. Never push to it: anything pushed there is overwritten. It is in the daily secret scan, and a finding takes the mirror down, so never commit a secret.
+
 ## Rules reviewers check
 
 - Functional style: no loops, no mutation, no `let`, guard clauses over nested ifs, no comments.
