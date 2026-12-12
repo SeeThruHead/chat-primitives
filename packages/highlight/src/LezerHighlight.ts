@@ -4,7 +4,7 @@ import { parser as javascript } from "@lezer/javascript"
 import { parser as json } from "@lezer/json"
 import { parser as python } from "@lezer/python"
 import { Array, Layer, Option, Schema } from "effect"
-import { CodeHighlight, CodeView, type Grammar, Token } from "chat-primitives/ui"
+import { CodeHighlight, CodeView, type Grammar, Token } from "@chat-primitives/core/ui"
 
 const typescript = javascript.configure({ dialect: "ts" })
 

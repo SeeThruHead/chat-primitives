@@ -16,7 +16,7 @@ jobs:
       - name: Tag matches both package versions
         run: |
           tag_version="${GITHUB_REF_NAME#v}"
-          core_version="$(bun --print 'require("./packages/chat-primitives/package.json").version')"
+          core_version="$(bun --print 'require("./packages/core/package.json").version')"
           highlight_version="$(bun --print 'require("./packages/highlight/package.json").version')"
           test "$tag_version" = "$core_version"
           test "$tag_version" = "$highlight_version"
@@ -32,6 +32,6 @@ jobs:
           test -n "$GITEA_NPM_TOKEN"
           umask 077
           printf 'registry=https://gitea.sthloc.vip/api/packages/sth/npm/\n//gitea.sthloc.vip/api/packages/sth/npm/:_authToken=%s\n' "$GITEA_NPM_TOKEN" > "$RUNNER_TEMP/publish.npmrc"
-          npm publish ./chat-primitives-[0-9]*.tgz --userconfig "$RUNNER_TEMP/publish.npmrc"
+          npm publish ./chat-primitives-core-*.tgz --userconfig "$RUNNER_TEMP/publish.npmrc"
           npm publish ./chat-primitives-highlight-*.tgz --userconfig "$RUNNER_TEMP/publish.npmrc"
           rm -f "$RUNNER_TEMP/publish.npmrc"

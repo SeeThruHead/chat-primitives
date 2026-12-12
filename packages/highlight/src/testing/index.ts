@@ -1,5 +1,5 @@
-import { CodeBlock, Language, MarkdownStream } from "chat-primitives/ui"
-import { Samples } from "chat-primitives/ui/testing"
+import { CodeBlock, Language, MarkdownStream } from "@chat-primitives/core/ui"
+import { Samples } from "@chat-primitives/core/ui/testing"
 import { Case } from "effect/ui/testing"
 import * as LezerHighlight from "../LezerHighlight.ts"
 

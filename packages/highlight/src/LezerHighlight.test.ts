@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { type HighlightRequest, Language, Token } from "chat-primitives/ui"
+import { type HighlightRequest, Language, Token } from "@chat-primitives/core/ui"
 import { Option, Schema } from "effect"
 import { codeHighlight } from "./LezerHighlight.ts"
 

@@ -1,12 +1,12 @@
 {
-  "name": "chat-primitives",
-  "version": "0.1.0",
+  "name": "@chat-primitives/core",
+  "version": "0.2.0",
   "description": "The smallest composable chat UI primitives on Effect UI.",
   "license": "MIT",
   "repository": {
     "type": "git",
     "url": "https://gitea.sthloc.vip/sth/chat-primitives.git",
-    "directory": "packages/chat-primitives"
+    "directory": "packages/core"
   },
   "files": [
     "dist",

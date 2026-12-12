@@ -6,15 +6,29 @@ one without taking the rest.
 
 ## Packages
 
-| Package                      | Import                               | What it holds                                                                                                                                                                                                            |
-| ---------------------------- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `chat-primitives`            | `chat-primitives/ui`                 | `MarkdownStream`, `MarkdownBlock`, `CodeBlock`, the `CodeHighlight` service and `CodeView` feature, and the pure modules they sit on (`MarkdownChunks`, `MarkdownRendering`, `MarkdownStreamState`, `Token`, `Language`) |
-|                              | `chat-primitives/ui/testing`         | `Case`s for every component, a toy keyword highlighter and sample sources, for your own Plays and the workbench                                                                                                          |
-| `@chat-primitives/highlight` | `@chat-primitives/highlight`         | `LezerHighlight`: a real highlighter for JavaScript, TypeScript, JSX, TSX, JSON and Python, built on Lezer grammars                                                                                                      |
-|                              | `@chat-primitives/highlight/testing` | `Case`s that render through the Lezer highlighter                                                                                                                                                                        |
+| Package                      | Import                                   | What it holds                                                                                                                                                                                                            |
+| ---------------------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `@chat-primitives/core`      | `@chat-primitives/core/protocol`         | The frozen v2 chat protocol: Schema types for threads, messages, runs and files, and the RPC groups a backend serves                                                                                                     |
+|                              | `@chat-primitives/core/protocol/testing` | `ReferenceBackend`, the `ContractHarness` and `ContractSuite` a backend runs to prove it speaks the protocol                                                                                                             |
+|                              | `@chat-primitives/core/ui`               | `MarkdownStream`, `MarkdownBlock`, `CodeBlock`, the `CodeHighlight` service and `CodeView` feature, and the pure modules they sit on (`MarkdownChunks`, `MarkdownRendering`, `MarkdownStreamState`, `Token`, `Language`) |
+|                              | `@chat-primitives/core/ui/testing`       | `Case`s for every component, a toy keyword highlighter and sample sources, for your own Plays and the workbench                                                                                                          |
+| `@chat-primitives/highlight` | `@chat-primitives/highlight`             | `LezerHighlight`: a real highlighter for JavaScript, TypeScript, JSX, TSX, JSON and Python, built on Lezer grammars                                                                                                      |
+|                              | `@chat-primitives/highlight/testing`     | `Case`s that render through the Lezer highlighter                                                                                                                                                                        |
 
 The highlighter lives in its own package so the Lezer grammars are only installed by apps that want them.
-`chat-primitives` itself depends on `effect` alone.
+`@chat-primitives/core` itself depends on `effect` alone.
+
+## Installing
+
+Both packages are on the Gitea npm registry. Route the scope there with one line in `.npmrc`:
+
+```ini
+@chat-primitives:registry=https://gitea.sthloc.vip/api/packages/sth/npm/
+```
+
+```sh
+bun add effect@4.2.1 @chat-primitives/core @chat-primitives/highlight
+```
 
 ## Streaming markdown
 
@@ -30,7 +44,7 @@ function of the chunk's source, and settled chunks are kept by reference in the 
 Code blocks render through `CodeView`, a feature whose Layer decides the highlighter:
 
 ```ts
-import { MarkdownStream } from "chat-primitives/ui"
+import { MarkdownStream } from "@chat-primitives/core/ui"
 import { Component } from "effect/ui"
 import { LezerHighlight } from "@chat-primitives/highlight"
 

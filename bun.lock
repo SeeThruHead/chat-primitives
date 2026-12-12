@@ -17,8 +17,8 @@
     "apps/workbench": {
       "name": "@chat-primitives/workbench",
       "dependencies": {
+        "@chat-primitives/core": "workspace:*",
         "@chat-primitives/highlight": "workspace:*",
-        "chat-primitives": "workspace:*",
         "effect": "4.2.1",
       },
       "devDependencies": {
@@ -33,9 +33,9 @@
         "vite": "8.4.2",
       },
     },
-    "packages/chat-primitives": {
-      "name": "chat-primitives",
-      "version": "0.1.0",
+    "packages/core": {
+      "name": "@chat-primitives/core",
+      "version": "0.2.0",
       "devDependencies": {
         "@chat-primitives/lint": "workspace:*",
         "@effect/tsgo": "0.77.1",
@@ -55,7 +55,7 @@
     },
     "packages/highlight": {
       "name": "@chat-primitives/highlight",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@lezer/common": "1.5.7",
         "@lezer/highlight": "1.2.5",
@@ -64,12 +64,12 @@
         "@lezer/python": "1.1.22",
       },
       "devDependencies": {
+        "@chat-primitives/core": "workspace:*",
         "@chat-primitives/lint": "workspace:*",
         "@effect/tsgo": "0.77.1",
         "@effect/vitest": "4.2.1",
         "@types/bun": "1.4.5",
         "@vitest/coverage-istanbul": "5.1.2",
-        "chat-primitives": "workspace:*",
         "effect": "4.2.1",
         "happy-dom": "21.0.4",
         "oxfmt": "0.82.0",
@@ -78,7 +78,7 @@
         "vitest": "5.1.2",
       },
       "peerDependencies": {
-        "chat-primitives": "workspace:^",
+        "@chat-primitives/core": "workspace:^",
         "effect": "~4.2.1",
       },
     },
@@ -130,6 +130,8 @@
     "@babel/parser": ["@babel/parser@7.29.19", "", { "dependencies": { "@babel/types": "^7.29.18" }, "bin": { "parser": "bin/babel-parser.js" } }, "sha512-zLFoY8ICIT25yZLAN+y6TwE6B2tCqS0N68EKlsIIaF+7l2uYt10aytozcrz8rd3NIyYSJmDPw1cGmsHj0ePprg=="],
 
     "@babel/types": ["@babel/types@7.29.18", "", { "dependencies": { "@babel/helper-string-parser": "^7.29.17", "@babel/helper-validator-identifier": "^7.29.17" } }, "sha512-mE7CnaDw8d6YZeACu9N6OVAI/XJ0G4QmWGBfQ0jC+1UOvZheAwPeygLhDZ1sCce9lR4q/NuCfa4r6Jqs86Mgcg=="],
+
+    "@chat-primitives/core": ["@chat-primitives/core@workspace:packages/core"],
 
     "@chat-primitives/highlight": ["@chat-primitives/highlight@workspace:packages/highlight"],
 
@@ -402,8 +404,6 @@
     "bun-types": ["bun-types@1.4.5", "", { "dependencies": { "@types/node": "*", "undici-types": "*" } }, "sha512-ECHn+9dhL3wv0G6u0+7dQvrnaimXiRDxxerYBmhTaLyJEEuvTPWk2Fye3XIf5Y++JIIiHKfQw4Z7V5D8KuiXbg=="],
 
     "chai": ["chai@6.3.0", "", {}, "sha512-XWAtwJ6OHO+tj0EKCs0Y2UamnyOxseZWltU4x2U2wh8g4AigdjwvtUjvLP2tqkA/avxHEtzxNaqGq/YGNwckKg=="],
-
-    "chat-primitives": ["chat-primitives@workspace:packages/chat-primitives"],
 
     "detect-libc": ["detect-libc@2.1.2", "", {}, "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="],
 

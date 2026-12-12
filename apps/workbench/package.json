@@ -12,8 +12,8 @@
     "check": "bun run format && bun run lint && bun run typecheck"
   },
   "dependencies": {
+    "@chat-primitives/core": "workspace:*",
     "@chat-primitives/highlight": "workspace:*",
-    "chat-primitives": "workspace:*",
     "effect": "4.2.1"
   },
   "devDependencies": {

@@ -5,8 +5,8 @@ fileGroups:
     - /tsconfig.base.json
     - /packages/lint/oxlintrc.json
     - /packages/lint/house-rules.ts
-    - /packages/chat-primitives/package.json
-    - /packages/chat-primitives/src/**/*
+    - /packages/core/package.json
+    - /packages/core/src/**/*
 tasks:
   typecheck:
     command: bun run typecheck

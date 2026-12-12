@@ -1,7 +1,7 @@
 {
   "name": "@chat-primitives/highlight",
-  "version": "0.1.0",
-  "description": "Code highlighting for chat-primitives, backed by Lezer grammars.",
+  "version": "0.2.0",
+  "description": "Code highlighting for @chat-primitives/core, backed by Lezer grammars.",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -49,12 +49,12 @@
     "@lezer/python": "1.1.22"
   },
   "devDependencies": {
+    "@chat-primitives/core": "workspace:*",
     "@chat-primitives/lint": "workspace:*",
     "@effect/tsgo": "0.77.1",
     "@effect/vitest": "4.2.1",
     "@types/bun": "1.4.5",
     "@vitest/coverage-istanbul": "5.1.2",
-    "chat-primitives": "workspace:*",
     "effect": "4.2.1",
     "happy-dom": "21.0.4",
     "oxfmt": "0.82.0",
@@ -63,7 +63,7 @@
     "vitest": "5.1.2"
   },
   "peerDependencies": {
-    "chat-primitives": "workspace:^",
+    "@chat-primitives/core": "workspace:^",
     "effect": "~4.2.1"
   }
 }
