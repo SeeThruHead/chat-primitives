@@ -87,6 +87,8 @@ export const ListAction = Schema.Union([
   Schema.TaggedStruct("Move", { group: Schema.Array(Schema.String) })
 ]).pipe(Schema.toTaggedUnion("_tag"))
 
+export type ListAction = typeof ListAction.Type
+
 export const SearchHit = Schema.Struct({
   cursor: ListCursor,
   threadId: PersistentThreadId,

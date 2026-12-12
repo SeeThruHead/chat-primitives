@@ -22,6 +22,8 @@ export const ViewId = Schema.NonEmptyString.pipe(Schema.brand("ViewId"))
 
 export const ChoiceId = Schema.NonEmptyString.pipe(Schema.brand("ChoiceId"))
 
+export type ChoiceId = typeof ChoiceId.Type
+
 export const ToolCallId = Schema.NonEmptyString.pipe(Schema.brand("ToolCallId"))
 
 export type ToolCallId = typeof ToolCallId.Type
@@ -33,6 +35,8 @@ export const ShareId = Schema.NonEmptyString.pipe(Schema.brand("ShareId"))
 export const CompareGroupId = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("CompareGroupId"))
 
 export const UserId = Schema.NonEmptyString.pipe(Schema.brand("UserId"))
+
+export type UserId = typeof UserId.Type
 
 export const AgentId = Schema.NonEmptyString.pipe(Schema.brand("AgentId"))
 
