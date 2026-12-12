@@ -11,7 +11,8 @@
   "files": [
     "dist",
     "src",
-    "!src/**/*.test.ts"
+    "!src/**/*.test.ts",
+    "!src/e2e"
   ],
   "type": "module",
   "sideEffects": false,
@@ -64,10 +65,12 @@
     "format:fix": "oxfmt",
     "test": "bun --bun vitest run",
     "check": "bun run format && bun run lint && bun run typecheck && bun run test:coverage",
-    "test:coverage": "bun --bun vitest run --coverage"
+    "test:coverage": "bun --bun vitest run --coverage",
+    "test:live": "CHAT_PRIMITIVES_LIVE=1 bun --bun vitest run src/e2e/Assistant.live.test.ts"
   },
   "devDependencies": {
     "@chat-primitives/lint": "workspace:*",
+    "@effect/platform-bun": "4.2.1",
     "@effect/tsgo": "0.77.1",
     "@effect/vitest": "4.2.1",
     "@types/bun": "1.4.5",

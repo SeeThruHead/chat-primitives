@@ -7,6 +7,8 @@ Run everything through package scripts or moon, never a tool binary directly.
 - `bun run check` runs `moon run :check` (format, lint, typecheck, tests with 100% coverage) for every project.
 - In one package: `bun run --cwd packages/core check`, or `typecheck`, `lint`, `test`, `format:fix`.
 - `bun run check:packages` builds both packages, packs them, installs the tarballs into a scratch consumer under `~/tmp` (or `$RUNNER_TEMP`) and imports every exported subpath from `dist` with Node.
+- `src/e2e/ChatScreen.journey.test.ts` runs the chat screen against the reference handlers served by `RpcServer` over a real WebSocket on a random port, with a client socket that can drop mid-send. It runs in every `check`.
+- `bun run --cwd packages/core test:live` is the opt-in live check against the assistant's server on STHDEV (`ws://127.0.0.1:8798/rpc`, or `CHAT_PRIMITIVES_LIVE_URL`). It is skipped unless `CHAT_PRIMITIVES_LIVE=1`, which the script sets. It reads the bearer token from the file `CHAT_PRIMITIVES_LIVE_TOKEN_FILE` names; point it at a named pipe that `sth-bao get operator/assistant/web-token value` writes into, so the token is never stored or printed. It sends one short prompt and deletes the thread afterwards.
 - `bun run workbench` starts the DevTools workbench (`apps/workbench`), which loads the `Case`s re-exported from `apps/workbench/src/cases.ts`.
 
 ## Layout

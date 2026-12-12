@@ -1,9 +1,16 @@
-import { Schema } from "effect"
+import { Array, DateTime, Order, Record, Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { type Actor, Initiator } from "../protocol/Actor.ts"
 import { ChoiceId, RequestId, UserId } from "../protocol/Ids.ts"
-import { RequestBody, RequestResponse, RequestStatus, Resolution } from "../protocol/Requests.ts"
+import {
+  RequestBody,
+  type RequestEntry,
+  RequestResponse,
+  type RequestsState,
+  RequestStatus,
+  Resolution
+} from "../protocol/Requests.ts"
 import { pretty } from "./Display.ts"
 import * as ToolCall from "./ToolCall.ts"
 
@@ -64,6 +71,23 @@ export const outcomeText = (status: RequestStatus, viewer: UserId | null): strin
         Completed: () => "Answered"
       })
   })
+
+const byOpening = Order.mapInput(DateTime.Order, (entry: RequestEntry) => entry.request.openedAt)
+
+const cardOf =
+  (viewer: UserId | null) =>
+  (entry: RequestEntry): ReadonlyArray<ApprovalCardProps> =>
+    RequestBody.guards.Permission(entry.request.body)
+      ? [{ requestId: entry.request.id, permission: entry.request.body, status: entry.status, viewer }]
+      : []
+
+export const propsOf = ({
+  requests,
+  viewer
+}: {
+  readonly requests: RequestsState
+  readonly viewer: UserId | null
+}): ReadonlyArray<ApprovalCardProps> => Array.sort(Record.values(requests.entries), byOpening).flatMap(cardOf(viewer))
 
 const respond = (props: ApprovalCardProps, response: RequestResponse) =>
   ApprovalCardEvents.Responded({ requestId: props.requestId, response })

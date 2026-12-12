@@ -1,5 +1,6 @@
 export { CodeBlockCases, CodeViewCases } from "./CodeBlock.cases.ts"
 export * as ChatSamples from "./chat.ts"
+export { ChatScreenCases, chatScreenLayer } from "./ChatScreen.cases.ts"
 export {
   ApprovalCardCases,
   BranchNavCases,

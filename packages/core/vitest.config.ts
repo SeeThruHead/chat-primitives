@@ -7,7 +7,7 @@ export default defineConfig({
     coverage: {
       provider: "istanbul",
       include: ["src/**"],
-      exclude: ["src/**/*.test.ts", "src/**/index.ts", "src/**/testing/**"],
+      exclude: ["src/**/*.test.ts", "src/**/index.ts", "src/**/testing/**", "src/e2e/**"],
       thresholds: { lines: 100, branches: 100, functions: 100, statements: 100 }
     }
   }

@@ -2,6 +2,15 @@ export * as Announcements from "./Announcements.ts"
 export { ApprovalCard, ApprovalCardEvents, ApprovalCardMessage, ApprovalCardProps } from "./ApprovalCard.ts"
 export * as Branches from "./Branches.ts"
 export { BranchNav, BranchNavEvents } from "./BranchNav.ts"
+export {
+  ChatScreen,
+  ChatScreenApp,
+  ChatScreenEvents,
+  ChatScreenMessage,
+  ChatScreenProps,
+  connectionText
+} from "./ChatScreen.ts"
+export * as EditDraft from "./EditDraft.ts"
 export { Clipboard, ClipboardRefused, CopiedTexts } from "./Clipboard.ts"
 export { CodeBlock, CodeTokens, CodeView } from "./CodeBlock.ts"
 export { CodeHighlight, type Grammar, HighlightRequest } from "./CodeHighlight.ts"

@@ -9,7 +9,7 @@ import { TurnEnded, TurnOutcome } from "../protocol/Run.ts"
 import { ThreadEvent, type ThreadEventBody } from "../protocol/ThreadEvent.ts"
 import { ThreadRetitled } from "../protocol/ThreadMeta.ts"
 import * as Announcements from "./Announcements.ts"
-import { threadId } from "./testing/chat.ts"
+import { answered, awaitingApproval, stoppedHoldingQueue, streaming, threadId } from "./testing/chat.ts"
 
 const eventOf = (body: ThreadEventBody) =>
   ThreadEvent.make({
@@ -68,5 +68,63 @@ describe("Announcements.phraseFor", () => {
       ].map((body) => Announcements.phraseFor(eventOf(body))),
       [Option.none(), Option.none()]
     )
+  })
+})
+
+describe("Announcements.cueOf", () => {
+  it("reads the open turn, the open requests and how the last turn ended", () => {
+    assert.deepStrictEqual(
+      [streaming, awaitingApproval, answered].map((state) => {
+        const cue = Announcements.cueOf(state)
+        return [cue.openTurn !== null, cue.waitingOn.length, cue.afterTurn]
+      }),
+      [
+        [true, 0, null],
+        [true, 2, null],
+        [false, 0, "Blue"]
+      ]
+    )
+  })
+
+  it("says how a turn ended when it ended without a spoken reply", () => {
+    const silentReply = { ...answered, conversation: { ...answered.conversation, messages: {} } }
+
+    assert.deepStrictEqual(
+      [silentReply, stoppedHoldingQueue].map((state) => Announcements.cueOf(state).afterTurn),
+      ["Response complete", "Response stopped"]
+    )
+  })
+})
+
+describe("Announcements.spoken", () => {
+  const during = Announcements.cueOf(streaming)
+
+  it("speaks the reply once the open turn closes", () => {
+    assert.deepStrictEqual(
+      Announcements.spoken({ before: during, after: Announcements.cueOf(answered) }),
+      Option.some("Blue")
+    )
+  })
+
+  it("says the thread is waiting when a new request opens", () => {
+    assert.deepStrictEqual(
+      Announcements.spoken({ before: during, after: Announcements.cueOf(awaitingApproval) }),
+      Option.some("Waiting for your answer")
+    )
+  })
+
+  it("stays quiet when no turn was open before", () => {
+    assert.deepStrictEqual(
+      Announcements.spoken({ before: Announcements.silence, after: Announcements.cueOf(answered) }),
+      Option.none()
+    )
+  })
+
+  it("stays quiet when a turn closes with nothing to say", () => {
+    assert.deepStrictEqual(Announcements.spoken({ before: during, after: Announcements.silence }), Option.none())
+  })
+
+  it.prop("never speaks when nothing changed", [Announcements.Cue], ([cue]) => {
+    assert.deepStrictEqual(Announcements.spoken({ before: cue, after: cue }), Option.none())
   })
 })

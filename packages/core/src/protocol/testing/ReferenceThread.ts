@@ -394,20 +394,19 @@ const startPreview = (turnId: TurnId): Decision =>
     )
   )
 
-const streamInto = (preview: Run.Preview, text: string): Decision =>
-  push(Run.PreviewStreamed.make({ messageId: preview.messageId, part: textDelta(text) }))
-
-export const streamPreview = (text: string): Decision =>
+export const streamPart = (part: Run.PreviewPart): Decision =>
   withDraft((draft) =>
     Option.match(openTurn(draft.state), {
       onNone: () => identity,
       onSome: ({ turnId }) =>
         Option.match(Array.head(openPreviews(draft.state)), {
-          onNone: () => flow(startPreview(turnId), streamPreview(text)),
-          onSome: (preview) => streamInto(preview, text)
+          onNone: () => flow(startPreview(turnId), streamPart(part)),
+          onSome: (preview) => push(Run.PreviewStreamed.make({ messageId: preview.messageId, part }))
         })
     })
   )
+
+export const streamPreview = (text: string): Decision => streamPart(textDelta(text))
 
 export const dropPreview: Decision = withDraft((draft) =>
   Option.match(Array.head(openPreviews(draft.state)), {

@@ -4,10 +4,12 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import * as Branches from "./Branches.ts"
 import { MessageListEvents } from "./MessageList.ts"
-import { promptId, regenerated } from "./testing/chat.ts"
-import { MessageListCases } from "./testing/MessageList.cases.ts"
+import { followUpId, promptId, regenerated } from "./testing/chat.ts"
+import { MessageListCases, refusedRow } from "./testing/MessageList.cases.ts"
 
 const versions = HtmlLocator.role("group", { name: "Versions" })
+
+const refusedCommandId = Option.getOrThrow(Option.fromNullOr(refusedRow.unsent)).commandId
 
 const newestReply = () => Option.getOrThrow(Option.fromNullOr(regenerated.conversation.activeLeaf))
 
@@ -21,7 +23,7 @@ describe("MessageList", () => {
       yield* play.expect(HtmlLocator.role("article", { name: "Message from Assistant" })).toHaveText(/Green/)
       yield* play.expect(versions).toHaveText(/2 of 2/)
       yield* play.expect(HtmlLocator.role("button", { name: "Regenerate" })).toHaveCount(1)
-      yield* play.expect(HtmlLocator.role("button", { name: "Edit" })).toHaveCount(1)
+      yield* play.expect(HtmlLocator.role("button", { name: "Edit" })).toBeAbsent()
     }).pipe(Effect.provide(TestHost.layer()))
   )
 
@@ -30,16 +32,39 @@ describe("MessageList", () => {
       const play = yield* HtmlPlay.fromCase(MessageListCases.regenerated)
       const firstReply = Option.getOrThrow(Branches.positionOf(regenerated.conversation, newestReply())).previous
 
-      yield* play.click(HtmlLocator.role("button", { name: "Edit" }))
       yield* play.click(HtmlLocator.role("button", { name: "Previous version" }))
       yield* play.click(HtmlLocator.role("button", { name: "Regenerate" }))
 
       assert.deepStrictEqual(play.root.emitted, [
-        MessageListEvents.EditRequested({ messageId: promptId }),
         ...(firstReply === null ? [] : [MessageListEvents.SelectedBranch({ leafId: firstReply })]),
         MessageListEvents.RegenerateRequested({ messageId: newestReply() })
       ])
       assert.isNotNull(firstReply)
+    }).pipe(Effect.provide(TestHost.layer()))
+  )
+
+  it.effect("offers to edit a follow-up prompt, which has a reply to branch from", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(MessageListCases.followedUp)
+
+      yield* play.click(HtmlLocator.role("button", { name: "Edit" }))
+
+      assert.deepStrictEqual(play.root.emitted, [MessageListEvents.EditRequested({ messageId: followUpId })])
+    }).pipe(Effect.provide(TestHost.layer()))
+  )
+
+  it.effect("says whether each unsent message is on its way or refused, and lets the reader discard it", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(MessageListCases.unsent)
+      const discard = HtmlLocator.role("button", { name: "Discard unsent message" })
+
+      yield* play
+        .expect(HtmlLocator.role("feed"))
+        .toHaveText(/On its way.*Sending.*Not allowed.*Not sent: SendRejected/)
+      yield* play.expect(HtmlLocator.role("group", { name: "Message actions" })).toBeAbsent()
+      yield* play.click(Locator.inside(Locator.and(Locator.tag("p"), Locator.text("Not sent")), discard))
+
+      assert.deepStrictEqual(play.root.emitted, [MessageListEvents.DiscardRequested({ commandId: refusedCommandId })])
     }).pipe(Effect.provide(TestHost.layer()))
   )
 

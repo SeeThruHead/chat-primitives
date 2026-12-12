@@ -3,6 +3,7 @@ export { ThreadOwnerCases } from "@chat-primitives/core/sync/testing"
 export {
   ApprovalCardCases,
   BranchNavCases,
+  ChatScreenCases,
   CodeViewCases,
   ComposerCases,
   MessageActionsCases,

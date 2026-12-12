@@ -1,13 +1,13 @@
 import { Schema } from "effect"
 import { UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
-import { MessageId } from "../protocol/Ids.ts"
+import { CommandId, MessageId } from "../protocol/Ids.ts"
 import { BranchNav } from "./BranchNav.ts"
 import { Presentation, shifted } from "./MarkdownBlock.ts"
 import { MessageActions } from "./MessageActions.ts"
 import { authorName } from "./MessageContent.ts"
 import { MessageShell } from "./MessageShell.ts"
-import { headingsOf, Row } from "./Transcript.ts"
+import { headingsOf, Row, type Unsent } from "./Transcript.ts"
 
 export const MessageListProps = Schema.Struct({
   rows: Schema.Array(Row),
@@ -22,12 +22,18 @@ const requests = {
   RegenerateRequested: { messageId: MessageId },
   ForkRequested: { messageId: MessageId },
   QuoteRequested: { messageId: MessageId, text: Schema.String },
-  SelectedBranch: { leafId: MessageId }
+  SelectedBranch: { leafId: MessageId },
+  DiscardRequested: { commandId: CommandId }
 }
 
 export const MessageListMessage = UiSchema.TaggedEnum(requests)
 
 export const MessageListEvents = UiSchema.TaggedEnum(requests)
+
+export const deliveryText = (unsent: Unsent): string =>
+  unsent.rejection === null ? "Sending" : `Not sent: ${unsent.rejection}`
+
+const hasActions = (row: Row): boolean => !row.streaming && row.unsent === null
 
 export const MessageList = Html.component({
   name: "MessageList",
@@ -42,7 +48,8 @@ export const MessageList = Html.component({
     RegenerateRequested: ($, { messageId }) => $.emit(MessageListEvents.RegenerateRequested({ messageId })),
     ForkRequested: ($, { messageId }) => $.emit(MessageListEvents.ForkRequested({ messageId })),
     QuoteRequested: ($, { messageId, text }) => $.emit(MessageListEvents.QuoteRequested({ messageId, text })),
-    SelectedBranch: ($, { leafId }) => $.emit(MessageListEvents.SelectedBranch({ leafId }))
+    SelectedBranch: ($, { leafId }) => $.emit(MessageListEvents.SelectedBranch({ leafId })),
+    DiscardRequested: ($, { commandId }) => $.emit(MessageListEvents.DiscardRequested({ commandId }))
   },
   view: (h) => {
     const { rows, fullRows, headingShift } = h.props
@@ -60,6 +67,16 @@ export const MessageList = Html.component({
               .children(heading.text)
           )
         )
+
+    const delivery = (unsent: Unsent) =>
+      h.p.key(`delivery-${unsent.commandId}`).children(
+        deliveryText(unsent),
+        " ",
+        h.button
+          .attrs({ type: "button" })
+          .on("click", MessageListMessage.DiscardRequested({ commandId: unsent.commandId }))
+          .children("Discard unsent message")
+      )
 
     const full = (row: Row) =>
       h.div.key(row.messageId).children(
@@ -81,9 +98,9 @@ export const MessageList = Html.component({
               props: row.position,
               onEmit: { SelectedBranch: ({ leafId }) => MessageListMessage.SelectedBranch({ leafId }) }
             }),
-        row.streaming
-          ? null
-          : MessageActions(h, {
+        row.unsent === null ? null : delivery(row.unsent),
+        hasActions(row)
+          ? MessageActions(h, {
               key: `actions-${row.messageId}`,
               props: {
                 messageId: row.messageId,
@@ -99,6 +116,7 @@ export const MessageList = Html.component({
                 QuoteRequested: ({ messageId, text }) => MessageListMessage.QuoteRequested({ messageId, text })
               }
             })
+          : null
       )
 
     return h.div

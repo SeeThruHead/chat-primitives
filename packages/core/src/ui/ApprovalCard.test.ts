@@ -5,7 +5,15 @@ import { AgentId, ChoiceId, RequestId, UserId } from "../protocol/Ids.ts"
 import { RequestResponse, RequestStatus, Resolution } from "../protocol/Requests.ts"
 import { Initiator } from "../protocol/Actor.ts"
 import { permissionBody } from "../protocol/testing/ReferenceThread.ts"
-import { answeredBy, ApprovalCard, ApprovalCardEvents, type ApprovalCardProps, outcomeText } from "./ApprovalCard.ts"
+import {
+  answeredBy,
+  ApprovalCard,
+  ApprovalCardEvents,
+  type ApprovalCardProps,
+  outcomeText,
+  propsOf
+} from "./ApprovalCard.ts"
+import { awaitingApproval } from "./testing/chat.ts"
 
 const requestId = RequestId.make("request-1")
 const me = UserId.make("sth")
@@ -26,6 +34,19 @@ const personOnPhone = {
   device: "phone",
   channel: "screen"
 } as const
+
+describe("ApprovalCard.propsOf", () => {
+  it("gives a card for each permission request in the thread, and none for other kinds", () => {
+    assert.deepStrictEqual(
+      propsOf({ requests: awaitingApproval.requests, viewer: me }).map((props) => [
+        props.permission.title,
+        props.status._tag,
+        props.viewer
+      ]),
+      [["Read the budget", "Open", me]]
+    )
+  })
+})
 
 describe("ApprovalCard", () => {
   it.effect("allows once by default and names the real tool", () =>

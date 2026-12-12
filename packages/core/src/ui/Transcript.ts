@@ -1,12 +1,18 @@
 import { Array, Option, Schema } from "effect"
 import type * as Conversation from "../protocol/Conversation.ts"
-import { MessageId } from "../protocol/Ids.ts"
-import { Author } from "../protocol/Message.ts"
+import { CommandId, MessageId } from "../protocol/Ids.ts"
+import { Author, type Message } from "../protocol/Message.ts"
 import type * as Run from "../protocol/Run.ts"
 import * as ThreadState from "../protocol/ThreadState.ts"
+import * as ThreadSession from "../sync/ThreadSession.ts"
+import * as ThreadView from "../sync/ThreadView.ts"
 import { plainText } from "./Announcements.ts"
 import * as Branches from "./Branches.ts"
 import { ContentPart, fromParts, fromPreview } from "./MessageContent.ts"
+
+export const Unsent = Schema.Struct({ commandId: CommandId, rejection: Schema.NullOr(Schema.String) })
+
+export type Unsent = typeof Unsent.Type
 
 export const Row = Schema.Struct({
   messageId: MessageId,
@@ -17,10 +23,13 @@ export const Row = Schema.Struct({
   text: Schema.String,
   position: Schema.NullOr(Branches.BranchPosition),
   canEdit: Schema.Boolean,
-  canRegenerate: Schema.Boolean
+  canRegenerate: Schema.Boolean,
+  unsent: Schema.NullOr(Unsent)
 })
 
 export type Row = typeof Row.Type
+
+const isEditable = (message: Message): boolean => Author.guards.Person(message.author) && message.parentId !== null
 
 const settledRow = (state: ThreadState.ThreadState, entry: Conversation.MessageEntry): Row => ({
   messageId: entry.message.id,
@@ -30,8 +39,9 @@ const settledRow = (state: ThreadState.ThreadState, entry: Conversation.MessageE
   streaming: false,
   text: plainText(entry.message),
   position: Option.getOrNull(Branches.positionOf(state.conversation, entry.message.id)),
-  canEdit: Author.guards.Person(entry.message.author),
-  canRegenerate: Author.guards.Agent(entry.message.author)
+  canEdit: isEditable(entry.message),
+  canRegenerate: Author.guards.Agent(entry.message.author),
+  unsent: null
 })
 
 const textOf = (content: ReadonlyArray<ContentPart>): string =>
@@ -51,7 +61,8 @@ const previewRow = (preview: Run.Preview): Row => {
     text: textOf(content),
     position: null,
     canEdit: false,
-    canRegenerate: false
+    canRegenerate: false,
+    unsent: null
   }
 }
 
@@ -60,6 +71,39 @@ export const rowsOf = (state: ThreadState.ThreadState): ReadonlyArray<Row> =>
     ThreadState.VisibleMessage.$match({
       Settled: ({ entry }) => settledRow(state, entry),
       Previewing: ({ preview }) => previewRow(preview)
+    })
+  )
+
+type Pending = typeof ThreadView.Row.cases.Pending.Type
+
+const pendingRow = ({ pending, you }: { readonly pending: Pending; readonly you: Author }): Row => {
+  const content = fromParts(pending.parts)
+
+  return {
+    messageId: pending.messageId,
+    author: you,
+    content,
+    streaming: false,
+    text: textOf(content),
+    position: null,
+    canEdit: false,
+    canRegenerate: false,
+    unsent: { commandId: pending.commandId, rejection: pending.rejection }
+  }
+}
+
+export const rowsOfSession = ({
+  session,
+  you
+}: {
+  readonly session: ThreadSession.ThreadSession
+  readonly you: Author
+}): ReadonlyArray<Row> =>
+  ThreadSession.rows(session).map(
+    ThreadView.Row.match({
+      Settled: ({ entry }) => settledRow(session.thread, entry),
+      Previewing: ({ preview }) => previewRow(preview),
+      Pending: (pending) => pendingRow({ pending, you })
     })
   )
 

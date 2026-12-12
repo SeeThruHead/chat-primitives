@@ -38,6 +38,7 @@
       "version": "0.2.1",
       "devDependencies": {
         "@chat-primitives/lint": "workspace:*",
+        "@effect/platform-bun": "4.2.1",
         "@effect/tsgo": "0.77.1",
         "@effect/vitest": "4.2.1",
         "@types/bun": "1.4.5",

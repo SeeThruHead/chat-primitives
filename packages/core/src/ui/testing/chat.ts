@@ -53,6 +53,30 @@ export const regenerated: ThreadState.ThreadState = play([
 
 export const streaming: ThreadState.ThreadState = play(askedAndAnswered.slice(0, 2))
 
+export const awaitingApproval: ThreadState.ThreadState = play([
+  ...askedAndAnswered.slice(0, 2),
+  agent(ReferenceThread.openRequest(ReferenceThread.permissionBody)),
+  agent(ReferenceThread.openRequestOfKind("Question"))
+])
+
+export const followUpId = MessageId.make(ReferenceThread.uuidAt(2003))
+
+export const followedUp: ThreadState.ThreadState = play([
+  ...askedAndAnswered,
+  {
+    origin: person(5),
+    decision: ReferenceThread.send({
+      id: followUpId,
+      parts: [{ type: "text", text: "Why blue?" }],
+      parentId: Option.none(),
+      mode: "queue",
+      settings: {}
+    })
+  },
+  agent(ReferenceThread.streamPreview("It is calm")),
+  agent(ReferenceThread.finishTurn(completed))
+])
+
 export const queuedId = MessageId.make(ReferenceThread.uuidAt(2002))
 
 const queuedFollowUp: Step = {
