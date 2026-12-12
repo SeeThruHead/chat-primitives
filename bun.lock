@@ -84,6 +84,7 @@
     },
     "packages/lint": {
       "name": "@chat-primitives/lint",
+      "version": "0.0.0",
       "dependencies": {
         "effect": "4.2.1",
       },
