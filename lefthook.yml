@@ -1,6 +1,8 @@
 pre-commit:
   piped: true
   commands:
+    gitleaks:
+      run: gitleaks git --pre-commit --staged --redact --no-banner --config .gitleaks.toml
     install:
       priority: 1
       run: bun install --frozen-lockfile --silent
