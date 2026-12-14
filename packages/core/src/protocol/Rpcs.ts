@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { PrimaryKey, Schema } from "effect"
 import { ClusterSchema, Entity } from "effect/cluster"
 import { Rpc, RpcGroup } from "effect/rpc"
 import { Actor, Device } from "./Actor.ts"
@@ -74,17 +74,75 @@ export type TurnAccepted = typeof TurnAccepted.Type
 
 export const SendMode = Schema.Literals(["queue", "steer"])
 
+export const SendBranch = Schema.Literal("root")
+
+const rootBranchHasNoParent = Schema.makeFilter<{
+  readonly parentId?: MessageId
+  readonly branch?: typeof SendBranch.Type
+}>((send) => send.branch === undefined || send.parentId === undefined || "a root branch takes no parentId")
+
 export const SendTurn = Schema.Struct({
   ...command,
   messageId: ClientMessageId,
   parentId: Schema.optionalKey(MessageId),
+  branch: Schema.optionalKey(SendBranch),
   parts: Schema.NonEmptyArray(UserPart),
   mode: SendMode,
   settings: SettingsValues,
   redactedBy: Schema.optionalKey(Schema.Literal("composer"))
-})
+}).check(rootBranchHasNoParent)
 
 export type SendTurn = typeof SendTurn.Type
+
+type Brand = { readonly brand: unique symbol }
+
+export class SendTurnPayload extends Schema.Class<SendTurnPayload, Brand>("@chat-primitives/protocol/SendTurn")(
+  SendTurn
+) {
+  [PrimaryKey.symbol](): string {
+    return this.commandId
+  }
+}
+
+export const SendParent = Schema.Union([
+  Schema.TaggedStruct("ActiveLeaf", {}),
+  Schema.TaggedStruct("Message", { parentId: MessageId }),
+  Schema.TaggedStruct("Root", {})
+]).pipe(Schema.toTaggedUnion("_tag"))
+
+export type SendParent = typeof SendParent.Type
+
+export const afterActiveLeaf: SendParent = SendParent.cases.ActiveLeaf.make({})
+
+export const atRoot: SendParent = SendParent.cases.Root.make({})
+
+export const parentOf = (send: SendTurn): SendParent => {
+  if (send.branch === SendBranch.literal) return atRoot
+  if (send.parentId === undefined) return afterActiveLeaf
+
+  return SendParent.cases.Message.make({ parentId: send.parentId })
+}
+
+export const siblingUnder = (parentId: MessageId | null): SendParent =>
+  parentId === null ? atRoot : SendParent.cases.Message.make({ parentId })
+
+export const parentIdGiven =
+  (activeLeaf: MessageId | null) =>
+  (parent: SendParent): MessageId | null =>
+    SendParent.match(parent, {
+      ActiveLeaf: () => activeLeaf,
+      Message: ({ parentId }) => parentId,
+      Root: () => null
+    })
+
+export const parentFields = (
+  parent: SendParent
+): { readonly parentId?: MessageId; readonly branch?: typeof SendBranch.Type } =>
+  SendParent.match(parent, {
+    ActiveLeaf: () => ({}),
+    Message: ({ parentId }) => ({ parentId }),
+    Root: () => ({ branch: SendBranch.literal })
+  })
 
 export const QueueEdit = Schema.Union([
   Schema.TaggedStruct("Remove", { id: MessageId }),
@@ -132,10 +190,9 @@ export class ThreadCommands extends RpcGroup.make(
     primaryKey: byCommand
   }),
   Rpc.make("send", {
-    payload: SendTurn.fields,
+    payload: SendTurnPayload,
     success: TurnAccepted,
-    error: Schema.Union([ThreadNotFound, ThreadIsGhost, SendRejected]),
-    primaryKey: byCommand
+    error: Schema.Union([ThreadNotFound, ThreadIsGhost, SendRejected])
   }),
   Rpc.make("regenerate", {
     payload: { ...command, messageId: MessageId, settings: SettingsValues },

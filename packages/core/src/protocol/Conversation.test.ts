@@ -4,6 +4,7 @@ import { flow } from "effect/Function"
 import * as Conversation from "./Conversation.ts"
 import { MessageId, Sequence, TurnId } from "./Ids.ts"
 import { Author, Message } from "./Message.ts"
+import { atRoot } from "./Rpcs.ts"
 import * as Run from "./Run.ts"
 import type { ThreadEvent } from "./ThreadEvent.ts"
 import * as ThreadState from "./ThreadState.ts"
@@ -30,6 +31,12 @@ const lastSettledParent = (log: ReadonlyArray<ThreadEvent>, messageId: MessageId
     ),
     (message) => message.id === messageId
   ).pipe(Option.map((message) => message.parentId))
+
+const visibleRoots = (state: ThreadState.ThreadState): ReadonlyArray<MessageId> =>
+  Record.values(state.conversation.messages)
+    .filter((entry) => entry.message.parentId === null && Conversation.isVisible(state.conversation, entry.message.id))
+    .map((entry) => entry.message.id)
+    .toSorted()
 
 const PreviewParts = Arbitrary.array(Arbitrary.schema(Run.PreviewPart), { maxLength: 6 })
 
@@ -118,6 +125,33 @@ describe("Conversation", () => {
       assert.strictEqual(
         Option.getOrNull(Option.map(Array.last(Conversation.path(selected.conversation)), (entry) => entry.message.id)),
         leaf
+      )
+    }
+  )
+
+  it.prop(
+    "F9: a root send from an idle thread adds exactly one root sibling and moves the leaf to it",
+    [EventLog.arbitrary],
+    ([log]) => {
+      const state = EventLog.replayAll(log)
+      if (state.run.openTurn !== null || state.run.queueHeld) return
+      const rootId = id("root-sibling")
+      const branched = Reference.decide(
+        state,
+        Reference.personOrigin(null),
+        Reference.send({
+          id: rootId,
+          parts: [{ type: "text", text: "again" }],
+          parent: atRoot,
+          mode: "queue",
+          settings: {}
+        })
+      ).state
+
+      assert.deepStrictEqual(visibleRoots(branched), [...visibleRoots(state), rootId].toSorted())
+      assert.deepStrictEqual(
+        Conversation.path(branched.conversation).map((entry) => entry.message.id),
+        [rootId]
       )
     }
   )

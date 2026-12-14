@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Array, Option } from "effect"
 import { ToolCallId } from "../protocol/Ids.ts"
+import { SendParent } from "../protocol/Rpcs.ts"
 import { TurnOutcome } from "../protocol/Run.ts"
 import { type ThreadEvent, ThreadSignal, ThreadSignalBody } from "../protocol/ThreadEvent.ts"
 import * as ReferenceThread from "../protocol/testing/ReferenceThread.ts"
@@ -31,7 +32,7 @@ const turn = () => {
     ReferenceThread.send({
       id: messageIdAt(2),
       parts: [text("hello")],
-      parentId: Option.none(),
+      parent: SendParent.cases.ActiveLeaf.make({}),
       mode: "queue",
       settings: {}
     })

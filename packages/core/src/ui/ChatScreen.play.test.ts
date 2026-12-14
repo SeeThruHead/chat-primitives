@@ -8,6 +8,7 @@ import * as ReferenceChat from "../sync/testing/ReferenceChat.ts"
 import { threadId, threadOnServer } from "../sync/testing/samples.ts"
 import { ChatScreenApp, ChatScreenEvents } from "./ChatScreen.ts"
 import { ChatScreenCases, chatScreenLayer, viewer } from "./testing/ChatScreen.cases.ts"
+import { inPromptRow, prompts } from "./testing/locators.ts"
 
 const message = HtmlLocator.label("Message")
 const send = HtmlLocator.role("button", { name: "Send" })
@@ -15,9 +16,10 @@ const queue = HtmlLocator.role("button", { name: "Queue" })
 const button = (name: string) => HtmlLocator.role("button", { name })
 const turnControls = HtmlLocator.role("group", { name: "Turn controls" })
 const inTurnControls = (name: string) => Locator.inside(turnControls, button(name))
-const prompts = HtmlLocator.role("article", { name: "Message from You" })
 const replies = HtmlLocator.role("article", { name: "Message from Assistant" })
 const announcement = Locator.and(HtmlLocator.role("status"), Locator.attr("aria-live", "polite"))
+const versions = HtmlLocator.role("group", { name: "Versions" })
+const editOf = (text: string) => inPromptRow(text, button("Edit"))
 
 const agent = Effect.gen(function* () {
   const harness = yield* ContractHarness
@@ -120,7 +122,7 @@ layer(chatScreenLayer.pipe(Layer.provideMerge(TestHost.layer())), { buildPerTest
       yield* play.type(message, "Why blue?")
       yield* play.click(send)
       yield* reply("It is calm")
-      yield* play.click(button("Edit"))
+      yield* play.click(editOf("Why blue?"))
       yield* play.expect(HtmlLocator.label("Edited message")).toHaveValue("Why blue?")
       yield* play.type(HtmlLocator.label("Edited message"), "Why not red?")
       yield* play.click(button("Save as new version"))
@@ -128,6 +130,30 @@ layer(chatScreenLayer.pipe(Layer.provideMerge(TestHost.layer())), { buildPerTest
       yield* play.expect(Locator.inside(prompts, Locator.text("Why not red?"))).toExist()
       yield* play.expect(Locator.inside(prompts, Locator.text("Why blue?"))).toBeAbsent()
       yield* play.expect(HtmlLocator.role("group", { name: "Versions" })).toHaveText(/2 of 2/)
+    })
+  )
+
+  it.effect("edits the opening prompt into a new root version and steps back to the first", () =>
+    Effect.gen(function* () {
+      yield* threadOnServer
+      const play = yield* HtmlPlay.make(ChatScreenApp, { threadId, viewer })
+
+      yield* play.type(message, "Name a colour")
+      yield* play.click(send)
+      yield* reply("Blue")
+      yield* play.click(editOf("Name a colour"))
+      yield* play.expect(HtmlLocator.label("Edited message")).toHaveValue("Name a colour")
+      yield* play.type(HtmlLocator.label("Edited message"), "Name a shape")
+      yield* play.click(button("Save as new version"))
+      yield* reply("Square")
+
+      yield* play.expect(prompts).toHaveText(/Name a shape/)
+      yield* play.expect(replies).toHaveText("Square")
+      yield* play.expect(inPromptRow("Name a shape", versions)).toHaveText(/2 of 2/)
+      yield* play.click(inPromptRow("Name a shape", button("Previous version")))
+      yield* play.expect(prompts).toHaveText(/Name a colour/)
+      yield* play.expect(replies).toHaveText("Blue")
+      yield* play.expect(inPromptRow("Name a colour", versions)).toHaveText(/1 of 2/)
     })
   )
 
@@ -142,7 +168,7 @@ layer(chatScreenLayer.pipe(Layer.provideMerge(TestHost.layer())), { buildPerTest
       yield* play.type(message, "Why blue?")
       yield* play.click(send)
       yield* reply("It is calm")
-      yield* play.click(button("Edit"))
+      yield* play.click(editOf("Why blue?"))
       yield* play.click(button("Cancel"))
 
       yield* play.expect(HtmlLocator.role("form", { name: "Edit message" })).toBeAbsent()

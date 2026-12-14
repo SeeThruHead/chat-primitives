@@ -5,6 +5,7 @@ import * as Cost from "./Cost.ts"
 import { ClientMessageId, MessageId, ShareId } from "./Ids.ts"
 import { Author } from "./Message.ts"
 import { Processing } from "./Processing.ts"
+import { SendParent } from "./Rpcs.ts"
 import * as Run from "./Run.ts"
 import { PersistentThreadId } from "./ThreadId.ts"
 import * as ThreadMeta from "./ThreadMeta.ts"
@@ -20,7 +21,7 @@ const running = pipe(
   ReferenceThread.send({
     id: prompt,
     parts: [{ type: "text", text: "hello" }],
-    parentId: Option.none(),
+    parent: SendParent.cases.ActiveLeaf.make({}),
     mode: "queue",
     settings: {}
   })

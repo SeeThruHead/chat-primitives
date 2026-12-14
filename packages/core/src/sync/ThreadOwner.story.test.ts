@@ -1,7 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Array, Effect, Option } from "effect"
+import { Array, Effect } from "effect"
 import { Component } from "effect/ui"
 import { Story } from "effect/ui/testing"
+import { afterActiveLeaf } from "../protocol/Rpcs.ts"
 import type { ThreadEvent } from "../protocol/ThreadEvent.ts"
 import * as ReferenceThread from "../protocol/testing/ReferenceThread.ts"
 import * as Outbox from "./Outbox.ts"
@@ -15,7 +16,7 @@ import { commandIdAt, ghostThreadId, messageIdAt, sendEntry, text, threadId } fr
 
 const hello = sendEntry({ n: 2, words: "hello" })
 
-const sendHello = Intent.cases.Send.make({ parts: [text("hello")], mode: "queue", parentId: null })
+const sendHello = Intent.cases.Send.make({ parts: [text("hello")], mode: "queue", parent: afterActiveLeaf })
 
 const settledHello = () => {
   const created = ReferenceThread.newThread(threadId)
@@ -25,7 +26,7 @@ const settledHello = () => {
     ReferenceThread.send({
       id: messageIdAt(2),
       parts: [text("hello")],
-      parentId: Option.none(),
+      parent: afterActiveLeaf,
       mode: "queue",
       settings: {}
     })

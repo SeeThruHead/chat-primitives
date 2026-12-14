@@ -1,6 +1,6 @@
 import { Array, Effect, Fiber, Option, Record, Redacted, Schema, Stream } from "effect"
 import * as Conversation from "../Conversation.ts"
-import { ClientMessageId, CommandId, type MessageId, type RequestId, Sequence } from "../Ids.ts"
+import { ClientMessageId, CommandId, MessageId, type RequestId, Sequence } from "../Ids.ts"
 import { Author } from "../Message.ts"
 import type { UserPart } from "../MessagePart.ts"
 import {
@@ -12,7 +12,16 @@ import {
   ThreadNotFound
 } from "../ProtocolError.ts"
 import * as Requests from "../Requests.ts"
-import { QueueEdit, type SendMode, TurnAccepted, TurnDisposition } from "../Rpcs.ts"
+import {
+  afterActiveLeaf,
+  atRoot,
+  parentFields,
+  QueueEdit,
+  type SendMode,
+  SendParent,
+  TurnAccepted,
+  TurnDisposition
+} from "../Rpcs.ts"
 import type { GhostBranching } from "../ServerInfo.ts"
 import { ThreadEvent, ThreadEventBody, ThreadStreamItem } from "../ThreadEvent.ts"
 import { GhostThreadId, PersistentThreadId, type ThreadId } from "../ThreadId.ts"
@@ -92,7 +101,7 @@ const send = Effect.fn("ContractSuite.send")(function* (input: {
   readonly threadId: ThreadId
   readonly n: number
   readonly mode: typeof SendMode.Type
-  readonly parentId?: MessageId
+  readonly parent?: SendParent
 }) {
   const { client } = yield* ContractHarness
   return yield* client.send({
@@ -102,7 +111,7 @@ const send = Effect.fn("ContractSuite.send")(function* (input: {
     parts: words(`message ${input.n}`),
     mode: input.mode,
     settings: {},
-    ...(input.parentId === undefined ? {} : { parentId: input.parentId })
+    ...parentFields(input.parent ?? afterActiveLeaf)
   })
 })
 
@@ -466,7 +475,15 @@ const branchingAttempts = Effect.fn("ContractSuite.branchingAttempts")(function*
   const attempts: ReadonlyArray<Option.Option<unknown>> = [
     yield* failureOf(client.regenerate({ commandId: commandAt(20), threadId: ghost, messageId: reply, settings: {} })),
     yield* failureOf(client.selectBranch({ commandId: commandAt(21), threadId: ghost, leafId: messageAt(1) })),
-    yield* failureOf(send({ threadId: ghost, n: 22, mode: "queue", parentId: messageAt(1) }))
+    yield* failureOf(
+      send({
+        threadId: ghost,
+        n: 22,
+        mode: "queue",
+        parent: SendParent.cases.Message.make({ parentId: messageAt(1) })
+      })
+    ),
+    yield* failureOf(send({ threadId: ghost, n: 23, mode: "queue", parent: atRoot }))
   ]
 
   return attempts
@@ -487,6 +504,43 @@ const ghostBranchingFollowsServerInfo = Effect.gen(function* () {
   yield* expect("S10", Option.isSome(reply), "the ghost turn left no reply")
   yield* expect("S10", refusalsFollow(mode, attempts.flat()), `ghost branching did not follow "${mode}"`)
   yield* expect("S10", mode === "full" || headOf(after) === headOf(before), "a refused branch logged events")
+})
+
+const sameIds = Schema.toEquivalence(Schema.Array(MessageId))
+
+const rootsBeside = (state: ThreadState.ThreadState, rootId: MessageId): ReadonlyArray<MessageId> =>
+  Conversation.siblings(state.conversation, rootId).map((entry) => entry.message.id)
+
+const continuesLeaf = (input: {
+  readonly state: ThreadState.ThreadState
+  readonly messageId: MessageId
+  readonly leaf: MessageId | null
+}): boolean =>
+  Option.exists(
+    Record.get(input.state.conversation.messages, input.messageId),
+    (entry) => entry.message.parentId === input.leaf
+  )
+
+const rootBranchAddsRootSibling = Effect.gen(function* () {
+  const { agent } = yield* ContractHarness
+  yield* answeredTurn(persistent)
+  yield* send({ threadId: persistent, n: 2, mode: "queue", parent: atRoot })
+  const branched = yield* snapshot(persistent)
+  yield* agent.finishTurn(persistent)
+  const answered = yield* snapshot(persistent)
+  yield* send({ threadId: persistent, n: 3, mode: "queue" })
+  const continued = yield* snapshot(persistent)
+  yield* expect(
+    "S23",
+    sameIds(rootsBeside(branched, messageAt(1)), [messageAt(1), messageAt(2)]),
+    "a root send did not add a root beside the first one"
+  )
+  yield* expect("S23", branched.conversation.activeLeaf === messageAt(2), "a root send did not move the active leaf")
+  yield* expect(
+    "S23",
+    continuesLeaf({ state: continued, messageId: messageAt(3), leaf: answered.conversation.activeLeaf }),
+    "a send without parentId did not continue the active leaf"
+  )
 })
 
 const ghostGoneAfterRestart = Effect.gen(function* () {
@@ -521,5 +575,10 @@ export const checks: ReadonlyArray<Check> = [
   check({ rule: "S9", name: "a retraction outside the open turn is dropped", run: retractionOutsideTurnDropped }),
   check({ rule: "S10", name: "a ghost thread refuses fork and share", run: ghostRefusesForkAndShare }),
   check({ rule: "S10", name: "ghost branching follows serverInfo", run: ghostBranchingFollowsServerInfo }),
-  check({ rule: "S10", name: "a ghost thread is gone after a restart", run: ghostGoneAfterRestart })
+  check({ rule: "S10", name: "a ghost thread is gone after a restart", run: ghostGoneAfterRestart }),
+  check({
+    rule: "S23",
+    name: "a root send adds a root sibling and moves the leaf, and no parentId continues the leaf",
+    run: rootBranchAddsRootSibling
+  })
 ]

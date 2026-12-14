@@ -9,7 +9,7 @@ import { ContentPart } from "../MessageContent.ts"
 import { defaultFullRows, MessageList } from "../MessageList.ts"
 import { ToolCallView } from "../ToolCallCard.ts"
 import { type Row, rowsOf } from "../Transcript.ts"
-import { followedUp, regenerated, streaming } from "./chat.ts"
+import { followedUp, regenerated, rewordedAtRoot, streaming } from "./chat.ts"
 import * as KeywordHighlight from "./KeywordHighlight.ts"
 
 const planText = "# Plan\n\n```md\n# not a heading\n```\n\n## Steps\n\nFirst this."
@@ -59,6 +59,7 @@ export const MessageListCases = Case.make(MessageList, {
     layer
   },
   followedUp: { props: { rows: rowsOf(followedUp), fullRows: defaultFullRows, headingShift: 2 }, layer },
+  rewordedAtRoot: { props: { rows: rowsOf(rewordedAtRoot), fullRows: defaultFullRows, headingShift: 2 }, layer },
   unsent: {
     props: { rows: [sendingRow, refusedRow], fullRows: defaultFullRows, headingShift: 2 },
     layer

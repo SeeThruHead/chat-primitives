@@ -4,7 +4,7 @@ import { Html } from "effect/ui/html"
 import { CommandId, MessageId, UserId } from "../protocol/Ids.ts"
 import { Author } from "../protocol/Message.ts"
 import type { UserPart } from "../protocol/MessagePart.ts"
-import type { SendMode as WireMode } from "../protocol/Rpcs.ts"
+import { afterActiveLeaf, type SendParent, type SendMode as WireMode } from "../protocol/Rpcs.ts"
 import { ThreadId } from "../protocol/ThreadId.ts"
 import type * as Connection from "../sync/Connection.ts"
 import { Intent } from "../sync/Intent.ts"
@@ -58,12 +58,12 @@ const wireModeOf = (mode: typeof SendMode.Type): WireSendMode => (mode === "stee
 const intendSend = ({
   text,
   mode,
-  parentId
+  parent
 }: {
   readonly text: string
   readonly mode: WireSendMode
-  readonly parentId: MessageId | null
-}) => ThreadOwnerMessage.Intended({ intent: Intent.cases.Send.make({ parts: said(text), mode, parentId }) })
+  readonly parent: SendParent
+}) => ThreadOwnerMessage.Intended({ intent: Intent.cases.Send.make({ parts: said(text), mode, parent }) })
 
 const asked = (intent: Intent) => ChatScreenMessage.Asked({ intent })
 
@@ -92,7 +92,8 @@ export const ChatScreen = Html.component({
         onSome: (phrase) => $.set({ ...$.model, cue }).send(LiveAnnouncer, LiveAnnouncerMessage.Announced({ phrase }))
       }),
     Asked: ($, { intent }) => $.send(ThreadOwner, ThreadOwnerMessage.Intended({ intent })),
-    Composed: ($, { text, mode }) => $.send(ThreadOwner, intendSend({ text, mode: wireModeOf(mode), parentId: null })),
+    Composed: ($, { text, mode }) =>
+      $.send(ThreadOwner, intendSend({ text, mode: wireModeOf(mode), parent: afterActiveLeaf })),
     Discarded: ($, { commandId }) => $.send(ThreadOwner, ThreadOwnerMessage.DiscardedUnsent({ commandId })),
     EditStarted: ($, { messageId }) =>
       Option.match(EditDraft.ofMessage($.reads.session.thread, messageId), {
@@ -108,7 +109,7 @@ export const ChatScreen = Html.component({
 
       return $.set({ ...$.model, editing: null }).send(
         ThreadOwner,
-        intendSend({ text: editing.text, mode: "queue", parentId: editing.parentId })
+        intendSend({ text: editing.text, mode: "queue", parent: editing.parent })
       )
     },
     EditCancelled: ($) => ({ ...$.model, editing: null }),

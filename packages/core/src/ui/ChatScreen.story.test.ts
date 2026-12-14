@@ -1,9 +1,9 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option } from "effect"
 import { Story } from "effect/ui/testing"
-import { CommandId, type MessageId } from "../protocol/Ids.ts"
+import { CommandId, MessageId } from "../protocol/Ids.ts"
 import * as ReferenceThread from "../protocol/testing/ReferenceThread.ts"
-import type { SendMode } from "../protocol/Rpcs.ts"
+import { afterActiveLeaf, atRoot, type SendMode, SendParent } from "../protocol/Rpcs.ts"
 import type { ThreadState } from "../protocol/ThreadState.ts"
 import * as Connection from "../sync/Connection.ts"
 import { Intent } from "../sync/Intent.ts"
@@ -21,19 +21,21 @@ const sessionOf = (thread: ThreadState): ThreadSession.ThreadSession => ({ ...Th
 const said = ({
   text,
   mode,
-  parentId
+  parent
 }: {
   readonly text: string
   readonly mode: typeof SendMode.Type
-  readonly parentId: MessageId | null
+  readonly parent: SendParent
 }) =>
   ThreadOwnerMessage.Intended({
-    intent: Intent.cases.Send.make({ parts: [{ type: "text", text }], mode, parentId })
+    intent: Intent.cases.Send.make({ parts: [{ type: "text", text }], mode, parent })
   })
 
 const firstReply = Option.getOrThrow(
   Option.fromNullOr(followedUp.conversation.messages[followUpId]?.message.parentId ?? null)
 )
+
+const underFirstReply = SendParent.cases.Message.make({ parentId: firstReply })
 
 const opened = Effect.map(Story.make(ChatScreen, { threadId, viewer }), (s) =>
   s.shared(ThreadOwner, ThreadSession.make(threadId))
@@ -45,9 +47,9 @@ describe("ChatScreen", () => {
       const s = yield* opened
 
       s.send(ChatScreenMessage.Composed({ text: "Hi", mode: "send" }))
-        .sent(ThreadOwner, said({ text: "Hi", mode: "queue", parentId: null }))
+        .sent(ThreadOwner, said({ text: "Hi", mode: "queue", parent: afterActiveLeaf }))
         .send(ChatScreenMessage.Composed({ text: "Faster", mode: "steer" }))
-        .sent(ThreadOwner, said({ text: "Faster", mode: "steer", parentId: null }))
+        .sent(ThreadOwner, said({ text: "Faster", mode: "steer", parent: afterActiveLeaf }))
     })
   )
 
@@ -91,7 +93,21 @@ describe("ChatScreen", () => {
         .check((current) => assert.strictEqual(current.model.editing?.text, "Why blue?"))
         .send(ChatScreenMessage.EditTyped({ text: "Why not red?" }))
         .send(ChatScreenMessage.EditSaved())
-        .sent(ThreadOwner, said({ text: "Why not red?", mode: "queue", parentId: firstReply }))
+        .sent(ThreadOwner, said({ text: "Why not red?", mode: "queue", parent: underFirstReply }))
+        .check((current) => assert.isNull(current.model.editing))
+    })
+  )
+
+  it.effect("edits the opening prompt into a new root version", () =>
+    Effect.gen(function* () {
+      const s = yield* opened
+
+      s.shared(ThreadOwner, sessionOf(answered))
+        .send(ChatScreenMessage.EditStarted({ messageId: promptId }))
+        .check((current) => assert.strictEqual(current.model.editing?.text, "Name a colour"))
+        .send(ChatScreenMessage.EditTyped({ text: "Name a shape" }))
+        .send(ChatScreenMessage.EditSaved())
+        .sent(ThreadOwner, said({ text: "Name a shape", mode: "queue", parent: atRoot }))
         .check((current) => assert.isNull(current.model.editing))
     })
   )
@@ -104,7 +120,7 @@ describe("ChatScreen", () => {
         .send(ChatScreenMessage.EditTyped({ text: "ignored" }))
         .send(ChatScreenMessage.EditSaved())
         .check((current) => assert.isNull(current.model.editing))
-        .send(ChatScreenMessage.EditStarted({ messageId: promptId }))
+        .send(ChatScreenMessage.EditStarted({ messageId: MessageId.make("never-settled") }))
         .check((current) => assert.isNull(current.model.editing))
         .send(ChatScreenMessage.EditStarted({ messageId: followUpId }))
         .send(ChatScreenMessage.EditTyped({ text: "  " }))
@@ -128,15 +144,22 @@ describe("ChatScreen", () => {
 })
 
 describe("EditDraft.ofMessage", () => {
-  it("has nothing to edit for the opening prompt, which no reply comes before", () => {
-    assert.isTrue(Option.isNone(EditDraft.ofMessage(answered, promptId)))
+  it("edits the opening prompt as a new root, since no reply comes before it", () => {
+    assert.deepStrictEqual(
+      EditDraft.ofMessage(answered, promptId),
+      Option.some({ messageId: promptId, parent: atRoot, text: "Name a colour" })
+    )
   })
 
   it("starts from a follow-up's text, under the reply it followed", () => {
     assert.deepStrictEqual(
       EditDraft.ofMessage(followedUp, followUpId),
-      Option.some({ messageId: followUpId, parentId: firstReply, text: "Why blue?" })
+      Option.some({ messageId: followUpId, parent: underFirstReply, text: "Why blue?" })
     )
+  })
+
+  it("has nothing to edit for a message the thread never settled", () => {
+    assert.isTrue(Option.isNone(EditDraft.ofMessage(answered, MessageId.make("never-settled"))))
   })
 })
 

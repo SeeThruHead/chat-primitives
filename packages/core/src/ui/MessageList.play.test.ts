@@ -4,10 +4,13 @@ import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
 import * as Branches from "./Branches.ts"
 import { MessageListEvents } from "./MessageList.ts"
-import { followUpId, promptId, regenerated } from "./testing/chat.ts"
+import { answered, followUpId, promptId, regenerated, rewordedPromptId } from "./testing/chat.ts"
+import { inPromptRow, prompts } from "./testing/locators.ts"
 import { MessageListCases, refusedRow } from "./testing/MessageList.cases.ts"
 
 const versions = HtmlLocator.role("group", { name: "Versions" })
+
+const edit = HtmlLocator.role("button", { name: "Edit" })
 
 const refusedCommandId = Option.getOrThrow(Option.fromNullOr(refusedRow.unsent)).commandId
 
@@ -23,7 +26,24 @@ describe("MessageList", () => {
       yield* play.expect(HtmlLocator.role("article", { name: "Message from Assistant" })).toHaveText(/Green/)
       yield* play.expect(versions).toHaveText(/2 of 2/)
       yield* play.expect(HtmlLocator.role("button", { name: "Regenerate" })).toHaveCount(1)
-      yield* play.expect(HtmlLocator.role("button", { name: "Edit" })).toBeAbsent()
+      yield* play.expect(edit).toHaveCount(1)
+    }).pipe(Effect.provide(TestHost.layer()))
+  )
+
+  it.effect("offers to edit the opening prompt and steps between its root versions", () =>
+    Effect.gen(function* () {
+      const play = yield* HtmlPlay.fromCase(MessageListCases.rewordedAtRoot)
+      const firstAnswer = Option.getOrThrow(Option.fromNullOr(answered.conversation.activeLeaf))
+
+      yield* play.expect(prompts).toHaveText(/Name a shape/)
+      yield* play.expect(inPromptRow("Name a shape", versions)).toHaveText(/2 of 2/)
+      yield* play.click(inPromptRow("Name a shape", edit))
+      yield* play.click(inPromptRow("Name a shape", HtmlLocator.role("button", { name: "Previous version" })))
+
+      assert.deepStrictEqual(play.root.emitted, [
+        MessageListEvents.EditRequested({ messageId: rewordedPromptId }),
+        MessageListEvents.SelectedBranch({ leafId: firstAnswer })
+      ])
     }).pipe(Effect.provide(TestHost.layer()))
   )
 
@@ -47,7 +67,7 @@ describe("MessageList", () => {
     Effect.gen(function* () {
       const play = yield* HtmlPlay.fromCase(MessageListCases.followedUp)
 
-      yield* play.click(HtmlLocator.role("button", { name: "Edit" }))
+      yield* play.click(inPromptRow("Why blue?", edit))
 
       assert.deepStrictEqual(play.root.emitted, [MessageListEvents.EditRequested({ messageId: followUpId })])
     }).pipe(Effect.provide(TestHost.layer()))

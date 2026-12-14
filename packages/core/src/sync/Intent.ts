@@ -3,7 +3,7 @@ import type { Actor } from "../protocol/Actor.ts"
 import { type CommandId, MessageId, RequestId } from "../protocol/Ids.ts"
 import { UserPart } from "../protocol/MessagePart.ts"
 import { RequestResponse } from "../protocol/Requests.ts"
-import { QueueEdit, SendMode, StopQueue } from "../protocol/Rpcs.ts"
+import { parentFields, QueueEdit, SendMode, SendParent, StopQueue } from "../protocol/Rpcs.ts"
 import type { ThreadId } from "../protocol/ThreadId.ts"
 import { PendingCommand } from "./Outbox.ts"
 
@@ -12,7 +12,7 @@ export const Intent = Schema.Union([
   Schema.TaggedStruct("Send", {
     parts: Schema.NonEmptyArray(UserPart),
     mode: SendMode,
-    parentId: Schema.NullOr(MessageId)
+    parent: SendParent
   }),
   Schema.TaggedStruct("Regenerate", { messageId: MessageId }),
   Schema.TaggedStruct("Stop", { queue: StopQueue }),
@@ -36,16 +36,9 @@ export const toCommand = (intent: Intent, minted: Minted): PendingCommand => {
 
   return Intent.match(intent, {
     Create: () => PendingCommand.cases.CreateThread.make({ payload: target }),
-    Send: ({ parts, mode, parentId }) =>
+    Send: ({ parts, mode, parent }) =>
       PendingCommand.cases.Send.make({
-        payload: {
-          ...target,
-          messageId: minted.messageId,
-          parts,
-          mode,
-          settings: {},
-          ...(parentId === null ? {} : { parentId })
-        }
+        payload: { ...target, messageId: minted.messageId, parts, mode, settings: {}, ...parentFields(parent) }
       }),
     Regenerate: ({ messageId }) =>
       PendingCommand.cases.Regenerate.make({ payload: { ...target, messageId, settings: {} } }),

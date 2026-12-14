@@ -1,5 +1,6 @@
 import { Array, Option } from "effect"
 import { CommandId, MessageId } from "../../protocol/Ids.ts"
+import { afterActiveLeaf, atRoot } from "../../protocol/Rpcs.ts"
 import { TurnOutcome } from "../../protocol/Run.ts"
 import * as ReferenceThread from "../../protocol/testing/ReferenceThread.ts"
 import { PersistentThreadId } from "../../protocol/ThreadId.ts"
@@ -30,7 +31,7 @@ const askedAndAnswered: ReadonlyArray<Step> = [
     decision: ReferenceThread.send({
       id: promptId,
       parts: [{ type: "text", text: "Name a colour" }],
-      parentId: Option.none(),
+      parent: afterActiveLeaf,
       mode: "queue",
       settings: {}
     })
@@ -68,7 +69,7 @@ export const followedUp: ThreadState.ThreadState = play([
     decision: ReferenceThread.send({
       id: followUpId,
       parts: [{ type: "text", text: "Why blue?" }],
-      parentId: Option.none(),
+      parent: afterActiveLeaf,
       mode: "queue",
       settings: {}
     })
@@ -84,7 +85,7 @@ const queuedFollowUp: Step = {
   decision: ReferenceThread.send({
     id: queuedId,
     parts: [{ type: "text", text: "And red?" }],
-    parentId: Option.none(),
+    parent: afterActiveLeaf,
     mode: "queue",
     settings: {}
   })
@@ -96,4 +97,22 @@ export const stoppedHoldingQueue: ThreadState.ThreadState = play([
   ...askedAndAnswered.slice(0, 2),
   queuedFollowUp,
   { origin: person(4), decision: ReferenceThread.stop("hold") }
+])
+
+export const rewordedPromptId = MessageId.make(ReferenceThread.uuidAt(2004))
+
+export const rewordedAtRoot: ThreadState.ThreadState = play([
+  ...askedAndAnswered,
+  {
+    origin: person(6),
+    decision: ReferenceThread.send({
+      id: rewordedPromptId,
+      parts: [{ type: "text", text: "Name a shape" }],
+      parent: atRoot,
+      mode: "queue",
+      settings: {}
+    })
+  },
+  agent(ReferenceThread.streamPreview("Square")),
+  agent(ReferenceThread.finishTurn(completed))
 ])

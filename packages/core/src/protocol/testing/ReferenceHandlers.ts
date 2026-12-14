@@ -17,7 +17,7 @@ import {
 } from "../ProtocolError.ts"
 import * as Requests from "../Requests.ts"
 import * as Run from "../Run.ts"
-import { type QueueEdit, type SendTurn, TurnDisposition, type TurnAccepted } from "../Rpcs.ts"
+import { parentOf, type QueueEdit, SendParent, type SendTurn, TurnDisposition, type TurnAccepted } from "../Rpcs.ts"
 import type { GhostBranching, ServerInfo } from "../ServerInfo.ts"
 import { ThreadEventBody } from "../ThreadEvent.ts"
 import { type GhostThreadId, isGhost, type PersistentThreadId, type ThreadId } from "../ThreadId.ts"
@@ -175,16 +175,26 @@ export const handlers = ContractRpcs.toLayer(
       return refuseBranching(payload.threadId)
     }
 
+    const checkRoot = (state: ThreadState.ThreadState, payload: SendTurn): Effect.Effect<void, ThreadIsGhost> =>
+      state.conversation.activeLeaf === null ? Effect.void : refuseBranching(payload.threadId)
+
+    const checkPlacement = (
+      state: ThreadState.ThreadState,
+      payload: SendTurn
+    ): Effect.Effect<void, SendRejected | ThreadIsGhost> =>
+      SendParent.match(parentOf(payload), {
+        ActiveLeaf: () => Effect.void,
+        Message: ({ parentId }) => checkParent(state, payload, parentId),
+        Root: () => checkRoot(state, payload)
+      })
+
     const sendPlan = (state: ThreadState.ThreadState, payload: SendTurn) =>
-      Option.match(Option.fromUndefinedOr(payload.parentId), {
-        onNone: () => Effect.void,
-        onSome: (parentId) => checkParent(state, payload, parentId)
-      }).pipe(
+      checkPlacement(state, payload).pipe(
         Effect.as(
           ReferenceThread.send({
             id: payload.messageId,
             parts: payload.parts,
-            parentId: Option.fromUndefinedOr(payload.parentId),
+            parent: parentOf(payload),
             mode: payload.mode,
             settings: payload.settings
           })

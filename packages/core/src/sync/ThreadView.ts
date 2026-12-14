@@ -4,7 +4,7 @@ import * as Conversation from "../protocol/Conversation.ts"
 import { CommandId, Instant, MessageId } from "../protocol/Ids.ts"
 import { UserPart } from "../protocol/MessagePart.ts"
 import { Preview, QueueItem } from "../protocol/Run.ts"
-import type { SendTurn } from "../protocol/Rpcs.ts"
+import { parentIdGiven, parentOf, type SendTurn } from "../protocol/Rpcs.ts"
 import * as ThreadState from "../protocol/ThreadState.ts"
 import * as Outbox from "./Outbox.ts"
 
@@ -71,7 +71,7 @@ const pendingRow = (state: ThreadState.ThreadState, { entry, send }: Unsent): Ro
   Row.cases.Pending.make({
     commandId: send.commandId,
     messageId: send.messageId,
-    parentId: send.parentId ?? state.conversation.activeLeaf,
+    parentId: parentIdGiven(state.conversation.activeLeaf)(parentOf(send)),
     parts: send.parts,
     enqueuedAt: entry.enqueuedAt,
     rejection: entry.rejection

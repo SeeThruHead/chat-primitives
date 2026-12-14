@@ -1,7 +1,7 @@
 import { Array, Option, Schema } from "effect"
 import type * as Conversation from "../protocol/Conversation.ts"
 import { CommandId, MessageId } from "../protocol/Ids.ts"
-import { Author, type Message } from "../protocol/Message.ts"
+import { Author } from "../protocol/Message.ts"
 import type * as Run from "../protocol/Run.ts"
 import * as ThreadState from "../protocol/ThreadState.ts"
 import * as ThreadSession from "../sync/ThreadSession.ts"
@@ -29,8 +29,6 @@ export const Row = Schema.Struct({
 
 export type Row = typeof Row.Type
 
-const isEditable = (message: Message): boolean => Author.guards.Person(message.author) && message.parentId !== null
-
 const settledRow = (state: ThreadState.ThreadState, entry: Conversation.MessageEntry): Row => ({
   messageId: entry.message.id,
   author: entry.message.author,
@@ -39,7 +37,7 @@ const settledRow = (state: ThreadState.ThreadState, entry: Conversation.MessageE
   streaming: false,
   text: plainText(entry.message),
   position: Option.getOrNull(Branches.positionOf(state.conversation, entry.message.id)),
-  canEdit: isEditable(entry.message),
+  canEdit: Author.guards.Person(entry.message.author),
   canRegenerate: Author.guards.Agent(entry.message.author),
   unsent: null
 })

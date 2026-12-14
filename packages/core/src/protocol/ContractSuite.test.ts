@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Array, Effect, Layer, Option, Schema } from "effect"
+import { Array, Effect, Layer, Option, Schema, Struct } from "effect"
 import { identity } from "effect/Function"
 import { type RpcClientError, RpcTest } from "effect/rpc"
 import * as Conversation from "./Conversation.ts"
@@ -145,6 +145,21 @@ const stopIgnoresHold = Layer.effect(
   })
 ).pipe(Layer.provide(ReferenceHandlers.harness("refused")))
 
+const sendIgnoresRootBranch = Layer.effect(
+  ContractHarness,
+  Effect.gen(function* () {
+    const harness = yield* ContractHarness
+
+    return ContractHarness.of({
+      ...harness,
+      client: {
+        ...harness.client,
+        send: (payload, options) => harness.client.send(Struct.omit(payload, ["branch"]), options)
+      }
+    })
+  })
+).pipe(Layer.provide(ReferenceHandlers.harness("refused")))
+
 const restartKeepsGhosts = Layer.effect(
   ContractHarness,
   Effect.map(ContractHarness, (harness) => ContractHarness.of({ ...harness, restart: Effect.void }))
@@ -201,6 +216,16 @@ describe("the contract suite catches a broken backend", () => {
         backend: stopIgnoresHold
       })
       assert.isTrue(isViolationOf("S6")(error))
+    })
+  )
+
+  it.effect("a send that ignores branch root and continues the active leaf", () =>
+    Effect.gen(function* () {
+      const error = yield* violationOf({
+        name: "a root send adds a root sibling and moves the leaf, and no parentId continues the leaf",
+        backend: sendIgnoresRootBranch
+      })
+      assert.isTrue(isViolationOf("S23")(error))
     })
   )
 

@@ -34,6 +34,17 @@ describe("Branches", () => {
     )
   })
 
+  it.prop("counts every visible root as a version of the opening prompt", [EventLog.arbitrary], ([log]) => {
+    const { conversation } = EventLog.replayAll(log)
+    const roots = visibleIds(conversation).filter((id) => conversation.messages[id]?.message.parentId === null)
+
+    assert.isTrue(
+      roots.every((id) =>
+        Option.exists(Branches.positionOf(conversation, id), (position) => position.count === roots.length)
+      )
+    )
+  })
+
   it.prop("the newest leaf under a message descends from it", [EventLog.arbitrary], ([log]) => {
     const { conversation } = EventLog.replayAll(log)
 

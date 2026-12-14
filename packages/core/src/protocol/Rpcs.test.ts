@@ -1,7 +1,9 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Context, Option, PrimaryKey, Schema } from "effect"
 import { ClusterSchema } from "effect/cluster"
+import { CommandId, MessageId } from "./Ids.ts"
 import * as Rpcs from "./Rpcs.ts"
+import { PersistentThreadId } from "./ThreadId.ts"
 import * as Reference from "./testing/ReferenceThread.ts"
 
 const commandId = Reference.uuidAt(1)
@@ -20,19 +22,59 @@ const keyOf = (tag: string, encoded: unknown): Option.Option<string> =>
     return PrimaryKey.isPrimaryKey(payload) ? Option.some(PrimaryKey.value(payload)) : Option.none()
   })
 
+const encodedSend = {
+  commandId,
+  threadId: "thread-1",
+  messageId: Reference.uuidAt(2),
+  parts: [{ type: "text", text: "hi" }],
+  mode: "queue",
+  settings: {}
+}
+
+const decodesWith =
+  (schema: Schema.Decoder<unknown>) =>
+  (encoded: unknown): boolean =>
+    Option.isSome(Schema.decodeUnknownOption(schema)(encoded))
+
+const sendWith = (parent: Rpcs.SendParent): Rpcs.SendTurn => ({
+  ...Rpcs.parentFields(parent),
+  commandId: CommandId.make(commandId),
+  threadId: PersistentThreadId.make("thread-1"),
+  messageId: MessageId.make(Reference.uuidAt(2)),
+  parts: [{ type: "text", text: "hi" }],
+  mode: "queue",
+  settings: {}
+})
+
 describe("Rpcs", () => {
   it("keys send by its commandId, so a redelivered send is stored once", () => {
-    const send = {
-      commandId,
-      threadId: "thread-1",
-      messageId: Reference.uuidAt(2),
-      parts: [{ type: "text", text: "hi" }],
-      mode: "queue",
-      settings: {}
-    }
-
-    assert.deepStrictEqual(keyOf("send", send), Option.some(commandId))
+    assert.deepStrictEqual(keyOf("send", encodedSend), Option.some(commandId))
     assert.deepStrictEqual(keyOf("resumeQueue", { commandId, threadId: "thread-1" }), Option.some(commandId))
+  })
+
+  it("refuses a send that names a parent and a root branch, at the rpc's decode boundary and in the outbox", () => {
+    const rooted = { ...encodedSend, branch: "root" }
+    const parented = { ...encodedSend, parentId: Reference.uuidAt(3) }
+    const both = { ...parented, branch: "root" }
+
+    assert.deepStrictEqual([encodedSend, rooted, parented, both].map(decodesWith(Rpcs.SendTurnPayload)), [
+      true,
+      true,
+      true,
+      false
+    ])
+    assert.isFalse(decodesWith(Rpcs.SendTurn)(both))
+  })
+
+  it("reads where a send goes from its fields and writes the fields back", () => {
+    const edited = MessageId.make(Reference.uuidAt(3))
+    const leaf = MessageId.make(Reference.uuidAt(9))
+    const underEdited = Rpcs.SendParent.cases.Message.make({ parentId: edited })
+    const parents = [Rpcs.afterActiveLeaf, Rpcs.atRoot, underEdited]
+
+    assert.deepStrictEqual(parents.map(sendWith).map(Rpcs.parentOf), parents)
+    assert.deepStrictEqual(parents.map(Rpcs.parentIdGiven(leaf)), [leaf, null, edited])
+    assert.deepStrictEqual([Rpcs.siblingUnder(null), Rpcs.siblingUnder(edited)], [Rpcs.atRoot, underEdited])
   })
 
   it("persists every thread command in the Cluster group except provideSecret", () => {

@@ -50,11 +50,11 @@ describe("Transcript.rowsOf", () => {
     )
   })
 
-  it("lets the person edit a prompt that has a parent to branch from, and regenerate replies", () => {
+  it("lets the person edit every prompt, the opening one included, and regenerate replies", () => {
     assert.deepStrictEqual(
       rowsOf(followedUp).map((row) => [row.canEdit, row.canRegenerate]),
       [
-        [false, false],
+        [true, false],
         [false, true],
         [true, false],
         [false, true]

@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Array, Option, Record, Schema } from "effect"
 import { ClientMessageId, MessageId } from "../protocol/Ids.ts"
+import { SendParent } from "../protocol/Rpcs.ts"
 import * as EventLog from "../protocol/testing/EventLog.ts"
 import * as ReferenceThread from "../protocol/testing/ReferenceThread.ts"
 import type * as ThreadState from "../protocol/ThreadState.ts"
@@ -51,7 +52,7 @@ const sent = (state: ThreadState.ThreadState, n: number, mode: "queue" | "steer"
     ReferenceThread.send({
       id: messageIdAt(n),
       parts: [text(`message ${n}`)],
-      parentId: Option.none(),
+      parent: SendParent.cases.ActiveLeaf.make({}),
       mode,
       settings: {}
     })

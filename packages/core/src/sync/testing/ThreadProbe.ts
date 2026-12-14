@@ -2,6 +2,7 @@ import { Schema, String } from "effect"
 import { Component, UiSchema } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { TextPart } from "../../protocol/MessagePart.ts"
+import { afterActiveLeaf } from "../../protocol/Rpcs.ts"
 import { ThreadId } from "../../protocol/ThreadId.ts"
 import { Intent } from "../Intent.ts"
 import { ThreadOwner, ThreadOwnerMessage } from "../ThreadOwner.ts"
@@ -24,7 +25,7 @@ const wordsOf = (parts: ReadonlyArray<unknown>): string =>
 const pendingNote = (rejection: string | null): string => (rejection === null ? "sending" : `refused: ${rejection}`)
 
 const said = (words: string) =>
-  Intent.cases.Send.make({ parts: [{ type: "text", text: words }], mode: "queue", parentId: null })
+  Intent.cases.Send.make({ parts: [{ type: "text", text: words }], mode: "queue", parent: afterActiveLeaf })
 
 const describeRow = (row: ThreadView.Row): string =>
   ThreadView.Row.match(row, {

@@ -1,6 +1,7 @@
 import { Arbitrary, Array, Option, Schema } from "effect"
 import type { MessageId, TurnId } from "../Ids.ts"
 import { MessageId as MessageIdSchema, Sequence } from "../Ids.ts"
+import { SendParent } from "../Rpcs.ts"
 import * as Run from "../Run.ts"
 import { type ThreadEvent, ThreadEventBody } from "../ThreadEvent.ts"
 import { PersistentThreadId } from "../ThreadId.ts"
@@ -13,6 +14,7 @@ const Words = Schema.Literals(["hi", "more", "again", "why?", "ok", ""])
 
 export const Step = Schema.Union([
   Schema.TaggedStruct("Send", { mode: Schema.Literals(["queue", "steer"]), text: Words }),
+  Schema.TaggedStruct("BranchAtRoot", { mode: Schema.Literals(["queue", "steer"]), text: Words }),
   Schema.TaggedStruct("Edit", { pick: Pick, text: Words }),
   Schema.TaggedStruct("Stop", { queue: Schema.Literals(["hold", "clear", "continue"]) }),
   Schema.TaggedStruct("ResumeQueue", {}),
@@ -40,12 +42,16 @@ const outcomes: Readonly<Record<"Completed" | "Failed" | "LimitReached", Run.Tur
 }
 
 const sendFrom =
-  (step: typeof Step.cases.Send.Type): Reference.Decision =>
+  (step: {
+    readonly mode: "queue" | "steer"
+    readonly text: string
+    readonly parent: SendParent
+  }): Reference.Decision =>
   (draft) =>
     Reference.send({
       id: MessageIdSchema.make(Reference.uuidAt((draft.state.cursor ?? 0) + 1)),
       parts: [{ type: "text", text: step.text }],
-      parentId: Option.none(),
+      parent: step.parent,
       mode: step.mode,
       settings: {}
     })(draft)
@@ -58,7 +64,8 @@ const byAgent = (decision: Reference.Decision): Move => ({ origin: Reference.age
 
 const moveOf = (step: Step): Move =>
   Step.match(step, {
-    Send: (send) => byPerson(sendFrom(send)),
+    Send: (send) => byPerson(sendFrom({ ...send, parent: SendParent.cases.ActiveLeaf.make({}) })),
+    BranchAtRoot: (send) => byPerson(sendFrom({ ...send, parent: SendParent.cases.Root.make({}) })),
     Edit: (edit) => byPerson(Reference.editPicked(edit)),
     Stop: ({ queue }) => byPerson(Reference.stop(queue)),
     ResumeQueue: () => byPerson(Reference.resumeQueue),

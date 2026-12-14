@@ -1,6 +1,7 @@
 import { assert, layer } from "@effect/vitest"
 import { Effect, Layer, Option, Schema } from "effect"
 import { ClientMessageId, CommandId } from "../protocol/Ids.ts"
+import { afterActiveLeaf } from "../protocol/Rpcs.ts"
 import type { ThreadId } from "../protocol/ThreadId.ts"
 import { Delivery } from "./Delivery.ts"
 import { Intent } from "./Intent.ts"
@@ -9,7 +10,7 @@ import { OutboxStore } from "./OutboxStore.ts"
 import { Deliver, Enqueue, RememberOutbox, RestoreOutbox, ThreadOwnerMessage } from "./ThreadOwner.ts"
 import { commandIdAt, createEntry, ghostThreadId, ownerLayer, sendEntry, text, threadId } from "./testing/samples.ts"
 
-const sendHello = Intent.cases.Send.make({ parts: [text("hello")], mode: "queue", parentId: null })
+const sendHello = Intent.cases.Send.make({ parts: [text("hello")], mode: "queue", parent: afterActiveLeaf })
 
 const stored = Effect.gen(function* () {
   const store = yield* OutboxStore

@@ -11,7 +11,7 @@ import { Author, type Message } from "../Message.ts"
 import type { UserPart } from "../MessagePart.ts"
 import * as Requests from "../Requests.ts"
 import * as Run from "../Run.ts"
-import { QueueEdit } from "../Rpcs.ts"
+import { parentIdGiven, QueueEdit, type SendParent } from "../Rpcs.ts"
 import type { SettingsValues } from "../Settings.ts"
 import { ThreadEvent, type ThreadEventBody } from "../ThreadEvent.ts"
 import { PersistentThreadId, type ThreadId } from "../ThreadId.ts"
@@ -184,7 +184,7 @@ export const startNextQueued: Decision = (draft) => {
 export type Send = {
   readonly id: MessageId
   readonly parts: Array.NonEmptyReadonlyArray<UserPart>
-  readonly parentId: Option.Option<MessageId>
+  readonly parent: SendParent
   readonly mode: "queue" | "steer"
   readonly settings: SettingsValues
 }
@@ -192,7 +192,7 @@ export type Send = {
 const promptOf = (draft: Draft, send: Send): Prompt => ({
   id: send.id,
   parts: send.parts,
-  parentId: Option.getOrElse(send.parentId, () => draft.state.conversation.activeLeaf),
+  parentId: parentIdGiven(draft.state.conversation.activeLeaf)(send.parent),
   initiator: draft.origin.initiator
 })
 
